@@ -21,7 +21,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-      (vars.RUSTORE_AUTO == 'true' && github.event.workflow_run.conclusion == 'success' &&
+      ((vars.RUSTORE_AUTO || 'true') == 'true' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-latest
@@ -31,10 +31,10 @@ jobs:
         env:
           HAS_ID: ${{ secrets.RUSTORE_KEY_ID != '' }}
           HAS_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY != '' || secrets.RUSTORE_API_KEY != '' }}
-          AUTO: ${{ vars.RUSTORE_AUTO == 'true' }}
+          AUTO: ${{ (vars.RUSTORE_AUTO || 'true') == 'true' }}
           HAS_CERT: ${{ vars.RUSTORE_CERT_SHA256 != '' }}
         run: |
-          echo "RUSTORE_KEY_ID=$HAS_ID KEY_AVAILABLE=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT AUTO=$AUTO"
+          echo "RUSTORE_KEY_ID=$HAS_ID KEY_AVAILABLE=$HAS_KEY CERT_OVERRIDE=$HAS_CERT AUTO=$AUTO"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -101,7 +101,7 @@ jobs:
         run: node scripts/rustore.mjs
       - name: Match RuStore certificate
         env:
-          EXPECTED: ${{ vars.RUSTORE_CERT_SHA256 }}
+          EXPECTED: ${{ vars.RUSTORE_CERT_SHA256 || 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' }}
         run: |
           set -euo pipefail
           apksigner verify --print-certs store.apk > "$RUNNER_TEMP/cert"
