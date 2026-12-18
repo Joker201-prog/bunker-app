@@ -33,3 +33,14 @@ for (const [status,code,send,count] of [
     assert.equal(calls.length,count);
   });
 }
+
+import { credentials } from './rustore.mjs';
+import { generateKeyPairSync } from 'node:crypto';
+test('RuStore legacy key and JSON', () => {
+  const raw = generateKeyPairSync('rsa',{modulusLength:2048}).privateKey
+    .export({format:'der',type:'pkcs8'}).toString('base64');
+  assert.throws(() => credentials({RUSTORE_API_KEY:raw}), /RUSTORE_KEY_ID/);
+  assert.equal(credentials({RUSTORE_API_KEY:raw,RUSTORE_KEY_ID:'123'}).keyId,'123');
+  assert.equal(credentials({RUSTORE_API_KEY:JSON.stringify({keyId:123,privateKey:raw})}).keyId,'123');
+  assert.throws(() => credentials({RUSTORE_API_KEY:'{oops'}), /RSA/);
+});

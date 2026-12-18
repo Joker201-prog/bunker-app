@@ -2,7 +2,7 @@
 
 В GitHub откройте Settings → Secrets and variables → Actions для этого репозитория.
 
-1. В Secrets добавьте RUSTORE_KEY_ID (идентификатор ключа API, не имя) и RUSTORE_PRIVATE_KEY (приватный ключ API RuStore в Base64 PKCS#8 или PEM). Нужны чтение статусов, создание черновика, загрузка APK и отправка на модерацию для ru.ubezhishe.bunker.
+1. В Secrets добавьте RUSTORE_KEY_ID (идентификатор ключа API, не имя) и RUSTORE_PRIVATE_KEY или RUSTORE_API_KEY (приватный ключ API RuStore в Base64 PKCS#8 или PEM). Нужны чтение статусов, создание черновика, загрузка APK и отправка на модерацию для ru.ubezhishe.bunker.
 2. В Variables добавьте RUSTORE_CERT_SHA256. Скопируйте SHA-256 сертификата подписи из проверенного APK действующей версии RuStore через `apksigner verify --print-certs old.apk`. Подойдёт запись с двоеточиями или без них. Хеш самого файла не подходит.
 3. GitHub build-23 подписан Android Debug. Если магазин использует другой ключ, добавьте в Secrets исходное хранилище подписи RUSTORE_KEYSTORE_BASE64 (Base64 без переносов), RUSTORE_KEY_ALIAS, RUSTORE_STORE_PASSWORD и RUSTORE_KEY_PASSWORD. Файл будет переподписан только для магазина. Не создавайте новый ключ взамен прежнего. При превышении лимита секрета GitHub в 48 КБ потребуется отдельная настройка. Отладочная подпись не обеспечивает защиту релизного ключа.
 4. Actions → RuStore → Run workflow → main → check. Проверяются последний стабильный релиз build-N, подпись, авторизация и список версий. Проверка не создаёт черновик и не подтверждает права на запись.

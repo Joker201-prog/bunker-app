@@ -30,14 +30,19 @@ jobs:
       - name: Check configuration
         env:
           HAS_ID: ${{ secrets.RUSTORE_KEY_ID != '' }}
-          HAS_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY != '' }}
+          HAS_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY != '' || secrets.RUSTORE_API_KEY != '' }}
           HAS_CERT: ${{ vars.RUSTORE_CERT_SHA256 != '' }}
         run: |
-          echo "RUSTORE_KEY_ID=$HAS_ID RUSTORE_PRIVATE_KEY=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT"
-      - uses: actions/checkout@v4
+          echo "RUSTORE_KEY_ID=$HAS_ID KEY_AVAILABLE=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT"
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Validate API credentials locally
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY || secrets.RUSTORE_API_KEY }}
+        run: node scripts/rustore.mjs --validate-key
       - name: Verify GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,6 +102,6 @@ jobs:
       - name: Check versions and submit
         env:
           RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
-          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY || secrets.RUSTORE_API_KEY }}
           MODE: ${{ inputs.mode || 'publish' }}
         run: node scripts/rustore.mjs

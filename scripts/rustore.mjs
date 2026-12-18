@@ -31,12 +31,34 @@ export async function publish({ code, notes, apk, send, request }) {
   console.log('Отправлено на модерацию. После одобрения публикация автоматическая');
 }
 
+export function credentials(env) {
+  let keyId = env.RUSTORE_KEY_ID?.trim();
+  let raw = (env.RUSTORE_PRIVATE_KEY || env.RUSTORE_API_KEY || '').trim();
+  let key;
+  try {
+    if (raw.startsWith('{')) {
+      const obj = JSON.parse(raw);
+      keyId ||= String(obj.keyId ?? obj.key_id ?? '').trim();
+      raw = obj.privateKey ?? obj.private_key ?? obj.key;
+    }
+    key = createPrivateKey(raw.includes('-----BEGIN') ? raw :
+      { key: Buffer.from(raw, 'base64'), format: 'der', type: 'pkcs8' });
+    if (key.asymmetricKeyType !== 'rsa') throw Error();
+  } catch {
+    throw Error('Нужен приватный RSA-ключ RuStore в RUSTORE_API_KEY или RUSTORE_PRIVATE_KEY');
+  }
+  if (!keyId) throw Error('RSA-ключ распознан. Добавьте RUSTORE_KEY_ID');
+  return { key, keyId };
+}
+
 async function main() {
-  const { RUSTORE_KEY_ID: keyId, RUSTORE_PRIVATE_KEY: raw, MODE, CODE, VERSION } = process.env;
-  if (!keyId || !raw) throw Error('Добавьте RUSTORE_KEY_ID и RUSTORE_PRIVATE_KEY в GitHub Secrets');
+  if (process.argv[2] === '--validate-key') {
+    credentials(process.env);
+    return console.log('Формат ключа и наличие ID проверены');
+  }
+  const { MODE, CODE, VERSION } = process.env;
+  const { keyId, key } = credentials(process.env);
   const timestamp = new Date().toISOString();
-  const key = createPrivateKey(raw.includes('-----BEGIN') ? raw :
-    { key: Buffer.from(raw, 'base64'), format: 'der', type: 'pkcs8' });
   const signature = sign('RSA-SHA512', Buffer.from(keyId + timestamp), key).toString('base64');
   let token;
   async function request(route, data) {
