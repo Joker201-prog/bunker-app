@@ -31,9 +31,10 @@ jobs:
         env:
           HAS_ID: ${{ secrets.RUSTORE_KEY_ID != '' }}
           HAS_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY != '' || secrets.RUSTORE_API_KEY != '' }}
+          AUTO: ${{ vars.RUSTORE_AUTO == 'true' }}
           HAS_CERT: ${{ vars.RUSTORE_CERT_SHA256 != '' }}
         run: |
-          echo "RUSTORE_KEY_ID=$HAS_ID KEY_AVAILABLE=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT"
+          echo "RUSTORE_KEY_ID=$HAS_ID KEY_AVAILABLE=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT AUTO=$AUTO"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -90,6 +91,13 @@ jobs:
             printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/store.jks"
             apksigner sign --ks "$RUNNER_TEMP/store.jks" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS store.apk
           fi
+      - name: Check RuStore access and versions
+        if: inputs.mode == 'check'
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY || secrets.RUSTORE_API_KEY }}
+          MODE: check
+        run: node scripts/rustore.mjs
       - name: Match RuStore certificate
         env:
           EXPECTED: ${{ vars.RUSTORE_CERT_SHA256 }}
@@ -100,6 +108,7 @@ jobs:
           expected=${EXPECTED//:/}
           [[ "$actual" =~ ^[a-f0-9]{64}$ && "$actual" == "${expected,,}" ]] || { echo 'Проверьте RUSTORE_CERT_SHA256 и ключ подписи'; exit 1; }
       - name: Check versions and submit
+        if: inputs.mode != 'check'
         env:
           RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
           RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY || secrets.RUSTORE_API_KEY }}
