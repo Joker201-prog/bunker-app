@@ -65,7 +65,9 @@ jobs:
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           gh release download "$tag" -p "$file" -O store.apk
           echo "${digest#sha256:}  store.apk" | sha256sum -c -
-          dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" >> "$GITHUB_PATH"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then sdkmanager "build-tools;36.0.0"; fi
+          echo "$tools" >> "$GITHUB_PATH"
       - name: Verify Android package
         run: |
           set -euo pipefail
@@ -105,6 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           apksigner verify --print-certs store.apk > "$RUNNER_TEMP/cert"
+          grep "SHA-256" "$RUNNER_TEMP/cert"
           actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/cert")
           expected=${EXPECTED//:/}
           [[ "$actual" =~ ^[a-f0-9]{64}$ && "$actual" == "${expected,,}" ]] || { echo 'Проверьте RUSTORE_CERT_SHA256 и ключ подписи'; exit 1; }
