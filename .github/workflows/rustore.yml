@@ -1,0 +1,102 @@
+name: RuStore
+on:
+  workflow_run:
+    workflows: [Build APK]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check — проверка, publish — отправка последнего релиза"
+        type: choice
+        options: [check, publish]
+        default: check
+permissions:
+  contents: read
+concurrency:
+  group: rustore-production
+  cancel-in-progress: false
+jobs:
+  release:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.RUSTORE_AUTO == 'true' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check configuration
+        env:
+          HAS_ID: ${{ secrets.RUSTORE_KEY_ID != '' }}
+          HAS_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY != '' }}
+          HAS_CERT: ${{ vars.RUSTORE_CERT_SHA256 != '' }}
+        run: |
+          echo "RUSTORE_KEY_ID=$HAS_ID RUSTORE_PRIVATE_KEY=$HAS_KEY RUSTORE_CERT_SHA256=$HAS_CERT"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          tag=$(jq -r .tag_name "$RUNNER_TEMP/latest.json")
+          [[ "$tag" =~ ^build-[0-9]+$ ]]
+          [[ -z "$RUN_NUMBER" || "$tag" == "build-$RUN_NUMBER" ]]
+          ref="refs/tags/$tag"
+          git merge-base --is-ancestor "$ref" HEAD
+          [[ -z "$RUN_SHA" || "$(git rev-parse "$ref^{commit}")" == "$RUN_SHA" ]]
+          git show "$ref:release-notes.md" > release-notes.md
+          git show "$ref:app.config.overrides.json" > "$RUNNER_TEMP/version.json"
+          file="ubezhishe-${tag#build-}.apk"
+          digest=$(jq -r --arg file "$file" '.assets[] | select(.name==$file) | .digest' "$RUNNER_TEMP/latest.json")
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh release download "$tag" -p "$file" -O store.apk
+          echo "${digest#sha256:}  store.apk" | sha256sum -c -
+          dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" >> "$GITHUB_PATH"
+      - name: Verify Android package
+        run: |
+          set -euo pipefail
+          aapt dump badging store.apk > "$RUNNER_TEMP/badging"
+          code=$(jq -r .expo.android.versionCode "$RUNNER_TEMP/version.json")
+          version=$(jq -r .expo.version "$RUNNER_TEMP/version.json")
+          [[ "$code" =~ ^[0-9]+$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -F "package: name='ru.ubezhishe.bunker' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/badging"
+          echo "CODE=$code" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          apksigner verify store.apk
+      - name: Apply existing store key if configured
+        env:
+          KEYSTORE: ${{ secrets.RUSTORE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RUSTORE_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.RUSTORE_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.RUSTORE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE" ]]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/store.jks"' EXIT
+            printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/store.jks"
+            apksigner sign --ks "$RUNNER_TEMP/store.jks" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS store.apk
+          fi
+      - name: Match RuStore certificate
+        env:
+          EXPECTED: ${{ vars.RUSTORE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apksigner verify --print-certs store.apk > "$RUNNER_TEMP/cert"
+          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/cert")
+          expected=${EXPECTED//:/}
+          [[ "$actual" =~ ^[a-f0-9]{64}$ && "$actual" == "${expected,,}" ]] || { echo 'Проверьте RUSTORE_CERT_SHA256 и ключ подписи'; exit 1; }
+      - name: Check versions and submit
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          MODE: ${{ inputs.mode || 'publish' }}
+        run: node scripts/rustore.mjs
