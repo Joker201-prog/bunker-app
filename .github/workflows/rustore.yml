@@ -26,6 +26,8 @@ jobs:
       github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
     steps:
       - name: Check configuration
         env:
@@ -91,6 +93,12 @@ jobs:
             printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/store.jks"
             apksigner sign --ks "$RUNNER_TEMP/store.jks" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS store.apk
           fi
+      - name: Inspect RuStore TLS chain
+        if: inputs.mode == 'check'
+        run: |
+          host=public-api-m.rustore.ru
+          openssl s_client -connect "$host:443" -servername "$host" -showcerts </dev/null 2>/dev/null | grep -E '^ [0-9]|^   i:|Verify return' || true
+          openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -ext authorityInfoAccess
       - name: Check RuStore access and versions
         if: inputs.mode == 'check'
         env:
