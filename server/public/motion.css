@@ -1,0 +1,309 @@
+/* Сигнал 7-Б. Тот же ритм, что у мобильных экранов. */
+:root{
+  --snap:cubic-bezier(.22,.8,.25,1);
+  --settle:cubic-bezier(.22,.9,.32,1.12);
+  --page:210ms;--focus:240ms;--dialog:260ms;--deal:320ms;--tally:350ms;
+  --amber:#ffbf4a;--teal:#7bdcc6;--warning:#ff866f
+}
+.motion-switch{color:var(--amber);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px}
+.motion-switch svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.motion-switch[aria-pressed=false]{color:#afbec4}
+.motion-switch[aria-pressed=false] svg{opacity:.75}
+.motion-switch[aria-pressed=false]:after{content:'';width:25px;height:2px;position:absolute;left:calc(50% - 12px);top:50%;rotate:-45deg;background:currentColor;box-shadow:0 0 0 2px var(--bg)}
+.site .motion-switch{position:relative;padding:0 10px}
+.site .motion-switch[aria-pressed=false]:after{left:8px}
+.app .homeTools{display:flex;align-items:center;gap:16px}
+.app .tool.motion-switch{background:none;border-color:transparent}
+.app .tool.motion-switch[aria-pressed=true]{color:var(--amber);background:none;border-color:transparent}
+.app .homeTools .tool{color:var(--amber);position:relative}
+.app .homeTools .tool[aria-pressed=true]{background:none;border:none}
+.app .homeTools .tool[aria-pressed=false]{color:var(--muted)}
+.app .menu .motion-switch[aria-pressed=false]:after{left:16px}
+.app .menu .motion-switch{position:relative}
+.app .menu .motion-switch span{margin-left:auto;font-size:14px}
+@media(max-width:580px){
+  .site .motion-switch span{display:none}
+  .app .homeTools{gap:4px}
+  .app .homeTools .tool{margin-right:-8px}
+}
+@media(max-width:385px){
+  .app .homeTop{gap:5px}
+  .app .install svg{display:none}
+  .app .homeTools{gap:0}
+  .app .homeTop .brand{font-size:14px}
+  .site footer{flex-wrap:wrap;gap:4px}
+  .site footer .download,.site footer>a{font-size:13px;padding-inline:6px}
+  .site footer .motion-switch{padding-inline:6px}
+}
+.site :focus-visible,.invitation :focus-visible{outline:2px solid var(--amber);outline-offset:4px}
+.site #game .intro{position:relative}
+[data-resizing]{overflow:hidden}
+[data-leaving]{pointer-events:none}
+.atmosphere,.gate{display:none}
+
+@keyframes power{from{opacity:.08}to{opacity:1}}
+@keyframes rise{from{opacity:.08;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes lower{from{opacity:.15;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@keyframes resolve{from{opacity:.08;transform:scale(.965)}to{opacity:1;transform:none}}
+@keyframes register{0%{opacity:.4;transform:scale(1.065)}70%{transform:scale(.982)}100%{opacity:1;transform:none}}
+@keyframes readout{from{clip-path:inset(0 100% 0 0);opacity:.45}to{clip-path:inset(0);opacity:1}}
+@keyframes unfold{from{opacity:.15;transform:perspective(620px) rotateX(-14deg) translateY(-5px)}to{opacity:1;transform:none}}
+@keyframes fill-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes light-pass{from{transform:translateX(-150%) skewX(-25deg)}to{transform:translateX(500%) skewX(-25deg)}}
+@keyframes charge{0%,100%{opacity:.94}45%{opacity:.62}}
+@keyframes confirm{0%{box-shadow:inset 0 0 0 2px #7bdcc6bd,0 0 16px #7bdcc638}100%{box-shadow:inset 0 0 0 0 transparent}}
+@keyframes contact-a{from{clip-path:circle(2px at var(--touch-x) var(--touch-y));opacity:.36}to{clip-path:circle(120% at var(--touch-x) var(--touch-y));opacity:0}}
+@keyframes contact-b{from{clip-path:circle(2px at var(--touch-x) var(--touch-y));opacity:.36}to{clip-path:circle(120% at var(--touch-x) var(--touch-y));opacity:0}}
+@keyframes radio-wave{0%,100%{opacity:1}20%,55%{opacity:.42}}
+@keyframes ember{0%{opacity:0;transform:translate3d(0,20px,0)}24%{opacity:.96}60%{opacity:.8;transform:translate3d(10px,-29px,0)}100%{opacity:0;transform:translate3d(-8px,-79px,0)}}
+@keyframes door-light{0%,100%{opacity:0}32%{opacity:.82}64%{opacity:.35}}
+@keyframes beacon{0%,100%{box-shadow:inset 0 0 0 1px #ffbf4a18}45%{box-shadow:inset 0 0 0 1px #ffbf4acd,0 0 18px #ffa62b35}}
+@keyframes figure{from{opacity:.08;transform:perspective(240px) rotateX(54deg) translateY(5px)}to{opacity:1;transform:none}}
+@keyframes fault{0%,100%{translate:0}24%{translate:-4px}56%{translate:3px}78%{translate:-1px}}
+
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-still]):has(.site){scroll-behavior:smooth}
+  :where(select,input,textarea,.identity,.search,.entry,.candidate),
+  .app button,.site button,.site a,.invitation a,.site summary,.app summary{
+    transition:background-color .16s,border-color .16s,color .16s,box-shadow .2s,opacity .2s,scale .18s var(--settle),translate .18s var(--snap)
+  }
+  :where(button,a,summary,select){touch-action:manipulation}
+  :where(button,a,summary) svg{transition:transform var(--focus) var(--settle),color .18s}
+  :where(button:not(.toast),a,summary)[data-contact]{position:relative}
+  :where(button,a,summary)[data-contact]:before{
+    content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+    background:radial-gradient(circle at var(--touch-x) var(--touch-y),#fff6da 0,#ffe4a346 55%,transparent 86%);
+    animation:contact-a .36s ease-out both
+  }
+  :where(button,a,summary)[data-contact][data-tap]:before{animation-name:contact-b}
+  html:not([data-still]) :is(button:enabled,a,summary):active{scale:.975;translate:0 1px;transition-duration:75ms}
+  html:not([data-still]) :is(.tool,.small,.text,.logo):active{scale:.935}
+  .site .play,.app .primary{position:relative;overflow:hidden}
+  .site .play:after,.app .primary:after{
+    content:'';position:absolute;inset:0 auto 0 0;width:28%;pointer-events:none;
+    background:linear-gradient(90deg,transparent,#fff8d878,transparent);
+    transform:translateX(-150%) skewX(-25deg)
+  }
+  .site .play:after{animation:light-pass .78s .68s var(--snap)}
+  .app .primary.create:after{animation:light-pass .78s .57s var(--snap)}
+  dialog[open]{animation:rise var(--dialog) var(--snap) backwards}
+  dialog[open]::backdrop{animation:power .18s ease-out backwards}
+  dialog[data-leaving]::backdrop{opacity:0;transition:opacity .145s}
+  .modalHead h2,.site dialog h3{animation:lower .24s .04s var(--snap) backwards}
+  .modalBody>.scene,.modalBody>.profile,.modalBody .stepper,.modalBody form>.field,.modalBody .filters,
+  .modalBody .tabs,.modalBody>.notice,.modalBody>.steps,.modalBody>p,.modalBody>h3,.modalBody>.buttons{
+    animation:rise var(--focus) .06s var(--snap) backwards
+  }
+  .menu>button,.modalBody>.stack>button,.site dialog .stores a,.modalBody>button.full{animation:lower .25s calc(35ms + var(--order,0)*24ms) var(--snap) backwards}
+  .menu>button:last-child{animation-delay:.14s}
+  details[open]>:not(summary){animation:unfold var(--dialog) var(--snap) backwards;transform-origin:center top}
+  details[data-folding]>:not(summary){opacity:0;transition:opacity .15s}
+  .site summary{position:relative;list-style:none;padding-right:34px}
+  .site summary::-webkit-details-marker{display:none}
+  .site summary:after{content:'+';position:absolute;right:3px;top:50%;font:26px/1 Golos,sans-serif;color:var(--amber);transform:translateY(-50%);transition:transform .22s var(--snap)}
+  .site details[open]:not([data-folding]) summary:after{transform:translateY(-50%) rotate(45deg)}
+  .site .logo svg,.brand img,.loading>img{animation:register .38s var(--snap) backwards}
+  .site header .row,.homeTop,.bar{animation:lower var(--page) var(--snap) backwards}
+  .site nav a{position:relative;padding-block:8px;animation:power .28s .1s backwards}
+  .site nav a:after,.site footer>a:after{content:'';display:block;height:2px;background:var(--amber);scale:0 1;transform-origin:left;transition:scale var(--focus) var(--snap)}
+  .site nav a:is(:hover,:focus-visible):after,.site footer>a:is(:hover,:focus-visible):after{scale:1}
+  .intro .label,.art .eyebrow{animation:power var(--page) .05s backwards}
+  .intro .label svg path{animation:radio-wave 1.05s ease-in-out 3}
+  .site .wordmark path{animation:lower .38s calc(.08s + var(--order,0)*.047s) var(--snap) backwards}
+  .intro>p,.intro .launch,.intro .stores{animation:rise .39s .27s var(--snap) backwards}
+  .intro .launch{animation-delay:.34s}
+  .intro .stores{animation-delay:.42s}
+  .atmosphere{display:block;position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .site .atmosphere{left:auto;width:min(70%,1100px)}
+  .atmosphere:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 30% 43% at 43% 51%,#ffbb49aa,#ff8e1c34 52%,transparent);opacity:0;animation:door-light 2.8s ease-out}
+  .atmosphere i{position:absolute;top:59%;left:44%;width:2px;height:3px;background:#ffdd96;border-radius:50%;box-shadow:0 0 6px 1px #ffad47;opacity:0;animation:ember 2.55s linear}
+  .atmosphere i:nth-child(2){left:39%;top:69%;animation-delay:.4s}
+  .atmosphere i:nth-child(3){left:54%;top:55%;animation-delay:1.05s}
+  .atmosphere i:nth-child(4){left:46%;top:51%;animation-delay:.73s}
+  .atmosphere i:nth-child(5){left:35%;top:58%;animation-delay:1.3s}
+  .atmosphere i:nth-child(6){left:49%;top:65%;animation-delay:.32s}
+  .atmosphere i:nth-child(7){left:43%;top:73%;animation-delay:1.7s}
+  .atmosphere i:nth-child(8){left:51%;top:62%;animation-delay:1.66s}
+  .block .label.in-view,.stats.in-view .row>div,.steps article.in-view,#faq details.in-view,footer.in-view,#rules small.in-view{
+    animation:rise .36s calc(min(var(--order,0),4)*.052s) var(--snap) backwards
+  }
+  .stats.in-view strong{display:inline-block;animation:figure .46s calc(.08s + var(--order,0)*.062s) var(--snap) backwards}
+  .block h2.in-view{animation:readout .48s var(--snap) backwards}
+  .site .steps article.in-view h3{animation:lower .32s .12s var(--snap) backwards}
+  .site .steps img{transition:translate .34s var(--snap),border-color .34s,box-shadow .34s}
+  .invitation main{animation:unfold .35s var(--snap) backwards}
+  .invitation .code{animation:figure .37s .09s var(--snap) backwards}
+  .invitation .btn,.invitation .small{animation:rise var(--dialog) calc(.12s + var(--order,0)*.033s) var(--snap) backwards}
+  /* Одно и то же ограничение задержки для списков любой длины. */
+  :where(.wordmark,.row,.steps,.stack,.memberList,.players,.ballot,.survivors,.report,.cardlist,
+    .menu,.settings,.history,.tags,.shelter,.buttons,.progress,.slots,.invitation main)>*{
+    --order:0;
+    &:nth-child(2){--order:1}
+    &:nth-child(3){--order:2}
+    &:nth-child(4){--order:3}
+    &:nth-child(5){--order:4}
+    &:nth-child(6){--order:5}
+    &:nth-child(n+7){--order:6}
+  }
+  #faq details:nth-of-type(2){--order:1}
+  #faq details:nth-of-type(3){--order:2}
+  #faq details:nth-of-type(4){--order:3}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+  html:not([data-still]) :is(.download,.play,.stores a,.primary,.danger,.btn,.tile,.survivors button,.world):enabled:hover,
+  html:not([data-still]) :is(a.play,.stores a,.btn):hover{translate:0 -2px;box-shadow:0 6px 14px #0003}
+  html:not([data-still]) .site article:hover img{translate:0 -5px;box-shadow:0 14px 34px #0006;border-color:#b28d4c}
+  html:not([data-still]) :is(.play,.create,.dock .primary,.world,.bunker):hover svg:last-child{transform:translateX(3px)}
+  html:not([data-still]) :is(.download,.install,.tool,.moreLinks button,.stores a):hover svg{transform:scale(1.09)}
+  html:not([data-still]) .tool[aria-label="Закрыть"]:hover svg{transform:rotate(90deg)}
+}
+@media(max-width:760px){
+  .site .atmosphere{width:100%;height:98vw}
+}
+
+/* Два полотна движутся независимо от штурвала. Вступление не закрывает управление. */
+.art{isolation:isolate}
+.artTitle{position:relative}
+html[data-still] .app .primary:after,html[data-still] .site .play:after{display:none}
+@keyframes unlatch{
+  0%{opacity:0;transform:rotate(-67deg) scale(.83)}
+  12%{opacity:1}
+  34%{transform:rotate(4deg) scale(1)}
+  38%,44%{opacity:1;transform:none}
+  55%,100%{opacity:0;transform:scale(.78)}
+}
+@keyframes open-gate{
+  0%,43%{transform:none}
+  48%{transform:translateX(-2%)}
+  51%{transform:translateX(-1.4%)}
+  90%,100%{transform:translateX(-101%)}
+}
+@keyframes seam{
+  0%,24%{opacity:0;transform:scaleX(.1)}
+  48%{opacity:1;transform:scaleX(.46)}
+  70%{opacity:.55;transform:scaleX(4)}
+  98%,100%{opacity:0;transform:scaleX(7)}
+}
+@keyframes panorama{from{transform:scale(1.055);opacity:.45}to{transform:scale(1);opacity:1}}
+@keyframes scan{
+  0%{clip-path:inset(0 100% 0 0);color:var(--amber)}
+  68%{clip-path:inset(0);color:var(--amber)}
+  100%{clip-path:inset(0)}
+}
+@keyframes stamp{0%{opacity:.55;transform:scale(1.32) rotate(-6deg)}70%{transform:scale(.95)}100%{transform:none}}
+@keyframes receive{from{opacity:.15;transform:translate(-8px,6px) scale(.96)}to{transform:none}}
+@keyframes transmit{from{opacity:.15;transform:translate(8px,6px) scale(.96)}to{transform:none}}
+@keyframes send{40%{opacity:0;transform:translate(15px,-9px)}42%{opacity:0;transform:translate(-14px,8px)}100%{opacity:1;transform:none}}
+@keyframes unseal{from{opacity:.3;transform:perspective(550px) rotateY(-16deg) translateY(8px)}to{transform:none}}
+@keyframes lift{from{opacity:0;transform:translateY(9px)}to{transform:none}}
+@keyframes settle{from{opacity:.25;transform:translateY(-6px)}to{transform:none}}
+
+.tile.out .avatar{filter:grayscale(.72)}
+.timer .dial{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;transform:rotate(-90deg)}
+.timer .flex{font-variant-numeric:tabular-nums}
+.voted,.tally{display:block;height:4px;background:var(--line);overflow:hidden;border-radius:4px}
+.voted{margin:-6px 0 18px}
+.tally{margin-top:8px}
+.voted i,.tally i{display:block;height:100%;transform-origin:left;background:var(--mint);border-radius:inherit}
+.red .tally i{background:var(--red)}
+.roster .memberList,.tool.motion-switch{position:relative}
+.roster .number{font:inherit;color:var(--muted);display:inline-block}
+
+@media(prefers-reduced-motion:no-preference){
+  .gate{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;z-index:1}
+  .leaf{position:absolute;top:0;left:-1px;width:calc(50% + 1px);height:100%;animation:open-gate var(--gate) cubic-bezier(.6,0,.23,1) both}
+  .leaf.opposite{left:auto;right:-1px;scale:-1 1}
+  .gate:after{content:'';position:absolute;width:21%;height:100%;background:linear-gradient(90deg,transparent,#ffb326a6 47%,#fff6d9 50%,#ffb326a6 53%,transparent);animation:seam var(--gate) both}
+  .latch{position:relative;z-index:1;width:min(34%,210px);aspect-ratio:1;animation:unlatch var(--gate) var(--snap) both;box-shadow:0 10px 17px #0008;border-radius:50%}
+  .artTitle h1{animation:register var(--deal) var(--snap) backwards}
+  .artTitle p,.menuTitle,.command .identity,.command>.create,.command>.buttons>button,.app .install{animation:rise var(--dialog) var(--snap) backwards}
+  .artTitle p{animation-delay:90ms}
+  .command .identity{animation-delay:45ms}
+  .command>.create{animation-delay:85ms}
+  .command>.buttons>button{animation-delay:calc(120ms + var(--order,0)*35ms)}
+  .command>.moreLinks>button{animation-delay:calc(180ms + var(--order,0)*35ms)}
+  .identity:focus-within>.icon,.note:focus-within .icon,.search:focus-within .icon{animation:register var(--focus) var(--snap);color:var(--amber)}
+  .identity:focus-within .avatar{scale:1.06}
+  .identity .avatar{transition:scale var(--focus) var(--settle)}
+  .app input:focus,.app select:focus,.app textarea:focus{transition:border-color 140ms,box-shadow 220ms;box-shadow:0 0 0 3px #ffbd4821}
+  .app :is(.field,.identity) .roomNumber:valid:not(:placeholder-shown){border-color:var(--mint);animation:confirm .4s var(--snap)}
+  .app input[type=range]:active{scale:1.015}
+  .number,.vote .count b{animation:figure .21s var(--settle) backwards}
+  .loading,.loading>*,.reconnect{animation:power var(--page) var(--snap) backwards}
+  .loading>img,.loading .brand img,.reconnect,[aria-busy=true] .icon{animation:charge 1.2s ease-in-out infinite}
+  .app .primary[aria-busy=true]:after{animation:light-pass 1.4s ease-in-out infinite}
+  .notice,.toast{animation:settle var(--page) var(--snap) backwards}
+  .error{animation:fault .31s ease-out, power .16s}
+  .share,.settings,.roster>.row,.memberList,.roster>.notice{animation:rise var(--focus) var(--snap) backwards}
+  .share strong{animation:readout var(--deal) .065s var(--snap) backwards}
+  .share .field,.share .flex,.settings label,.app .steps li,.menu>small{animation:lift var(--page) calc(30ms + var(--order,0)*24ms) var(--snap) backwards}
+  .settings:focus-within .row:focus-within{color:var(--amber)}
+  .settings .row{transition:color .2s}
+  .settings input:checked{animation:register var(--focus) var(--snap)}
+  .app button[data-state=copied],.app .member button[aria-pressed=true]{animation:confirm .46s ease-out;color:var(--mint)}
+  .app button[data-state=copied] .icon,.member>.accent>.icon{animation:stamp var(--deal) var(--snap) backwards}
+  .member{animation:lift var(--page) calc(var(--order,0)*19ms) var(--snap) backwards}
+  .member .avatar,.profile .avatar{animation:resolve var(--focus) var(--snap) backwards}
+  .dock>*{animation:lift var(--focus) .04s var(--snap) backwards}
+  .dock .primary:after{animation:light-pass .7s .26s var(--snap)}
+  .dock .danger>span{animation:power .18s}
+  .track{animation:power var(--page) var(--snap) backwards}
+  .track .active{position:relative;border-color:transparent}
+  .track .active:after{content:'';position:absolute;inset:auto 0 -3px;background:var(--amber);height:3px;transform-origin:left;animation:fill-line var(--focus) var(--snap) backwards}
+  .progress .lit,.slots i{animation:fill-line var(--focus) calc(var(--order,0)*42ms) var(--snap) backwards;transform-origin:left}
+  .progress .lit:last-child{animation-delay:.15s}
+  .world img{animation:panorama .6s var(--snap) backwards;transition:scale .35s var(--snap)}
+  .world>span,.seats,.bunker,.bunker>.flex,aside .stack>.row,.heading,.stage>h2,.stage>p,.vote>h2,.vote>p,.vote .count{
+    animation:power var(--focus) calc(var(--order,0)*22ms) var(--snap) backwards
+  }
+  .stage .turn{animation:settle var(--page) var(--snap) backwards,beacon 1.55s ease-in-out 2}
+  .turn>.icon,.current .who small{animation:register var(--focus) var(--settle)}
+  .tile,.candidate,.cardlist .entry{
+    transform-origin:50% 40%;
+    animation:unseal var(--deal) calc(var(--order,0)*27ms) var(--snap) backwards
+  }
+  .current .avatar{animation:beacon 1.55s ease-in-out 2,register .26s var(--snap)}
+  .score .lit{transform-origin:left;animation:fill-line var(--focus) var(--snap) backwards}
+  .last.known{animation:scan .42s var(--snap) backwards}
+  .last.known .icon{animation:register .32s var(--snap)}
+  .timer,.timer>span,.chat,.chat form{animation:lift var(--page) var(--snap) backwards}
+  .timer .dial circle{transition:stroke-dashoffset .95s linear}
+  .timer .red .dial{animation:charge 1s ease-in-out 3}
+  .messages .fresh{animation:receive var(--focus) var(--snap) backwards;transform-origin:left bottom}
+  .messages .mine.fresh{animation-name:transmit;transform-origin:right bottom}
+  .chat form button[data-contact] svg{animation:send .32s var(--snap)}
+  .voted i{transition:transform var(--tally) var(--snap)}
+  .candidate .radio{transition:border .18s var(--snap)}
+  .picked .radio{animation:stamp var(--focus) var(--snap)}
+  .picked .trait,.entry.active>div,.shelter,.eventText{
+    transform-origin:center top;animation:unfold var(--focus) var(--snap) backwards
+  }
+  .picked .trait small{animation:power var(--focus)}
+  .report>div:not(.memberList),.report>h3,.report>p,.report .panel p,.survivors button{animation:lift var(--dialog) calc(var(--order,0)*35ms) var(--snap) backwards}
+  .result .report h2,.final .report h2{animation:register var(--tally) .08s var(--snap) backwards}
+  .tally i{animation:fill-line var(--tally) calc(75ms + var(--order,0)*23ms) var(--snap) backwards}
+  .report .member b{animation:figure var(--focus) .13s var(--snap) backwards}
+  .report .scene{animation:panorama .95s var(--snap) backwards}
+  .app .tabs [aria-pressed=true] .icon,.entry.active .face>.icon:first-child{animation:register var(--focus) var(--settle)}
+  .history,.note,.entry .face,.filters select,.count,.more{animation:lift var(--page) var(--snap) backwards}
+  .item,.tags span,.modalBody .steps li{animation:lift var(--focus) calc(var(--order,0)*22ms) var(--snap) backwards}
+  .entry.active .face>.icon:last-child{color:var(--amber)}
+  .app details.entry{animation:lift var(--page) var(--snap) backwards}
+  .app details.entry[open]:not([data-folding]) summary>.icon:last-child{transform:rotate(180deg)}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+  html:not([data-still]) .world:hover img{scale:1.035}
+  html:not([data-still]) .app .primary:enabled:hover:after,html:not([data-still]) .site .play:hover:after{animation:light-pass .74s ease-out}
+}
+@media(max-width:540px){
+  .track .active:after{bottom:-2px;height:2px}
+}
+/* Системное ограничение работает даже при ошибке загрузки сценариев. */
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+html[data-still],html[data-still] *,html[data-still] :before,html[data-still] :after,html[data-still] dialog::backdrop{
+  animation:none!important;transition:none!important;scroll-behavior:auto!important
+}
+html[data-still] :is(.atmosphere,.gate),html[data-still] [data-contact]:before{display:none}
+html[data-still] .identity .avatar,html[data-still] input[type=range]{scale:none}

@@ -1,14 +1,17 @@
+import { Bulletin } from '../components/Conditions';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, Share, StyleSheet, Text, View, Pressable } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { DeskButton, Paper, Stamp, Tape } from '../components/Desk';
+import { DeskButton, Panel, Stamp, Counter } from '../components/Desk';
 import { secondsLeft } from '../game/actions';
 import { MIN_PLAYERS } from '../game/engine';
 import { lobbyAdmin, type RoomAction, type RoomView } from '../game/room';
 import type { Session } from '../net/api';
 import { inviteMessage } from '../net/invite';
 import { useRoom } from '../net/useRoom';
+import { Block, MotionSwitch, Pressable, Readout } from '../ui/anim';
+import { useReduceMotion } from '../ui/motion';
 import { colors, fonts, spacing } from '../theme';
 import { GameScreen } from './GameScreen';
 
@@ -27,6 +30,7 @@ export function RoomScreen({
   onLeave: (reason?: string) => void;
 }) {
   const { view, link, clockOffset, send } = useRoom(session, (reason) => onLeave(reason));
+  const still = useReduceMotion();
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string | null>(null);
 
@@ -67,20 +71,23 @@ export function RoomScreen({
   if (!view) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={colors.onWood} size="large" />
-        <Text style={styles.loadingText}>
+        {!still && <ActivityIndicator color={colors.amber} size="large" />}
+        <Readout kind="fade" cue={link} style={styles.loadingText}>
           {link === 'offline' ? 'Нет связи с сервером, пробуем снова…' : `Подключаемся к комнате ${session.code}…`}
-        </Text>
+        </Readout>
         <DeskButton label="На главный экран" variant="secondary" onPress={() => onLeave()} style={styles.loadingBtn} />
       </View>
     );
   }
 
+  const event = view.notice;
+  const bulletin = event && <Bulletin key={event.id} event={event} unread={view.unread ?? 1}
+    me={view.you} ack={()=>send({type:'readNotice',id:event.id})}/>;
   if (view.game) {
     const host = view.members.find((m) => m.id === view.hostId);
     const isHost = view.hostId === view.you;
     return (
-      <GameScreen
+      <><GameScreen
         game={view.game}
         viewerId={view.you}
         send={(a) => run(a)}
@@ -104,12 +111,12 @@ export function RoomScreen({
             <DeskButton label="Выйти из комнаты" variant="secondary" onPress={leave} />
           </>
         }
-      />
+      />{bulletin}</>
     );
   }
 
   return (
-    <Lobby
+    <><Lobby
       view={view}
       lan={!!session.lan}
       lanHost={!!session.lanHost}
@@ -118,7 +125,7 @@ export function RoomScreen({
       error={error}
       run={run}
       onLeave={leave}
-    />
+    />{bulletin}</>
   );
 }
 
@@ -208,12 +215,14 @@ function Lobby({
     <ScrollView
       contentContainerStyle={[styles.container, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
     >
+      <Block kind="page" style={styles.top}>
       <Pressable onPress={confirmLeave} hitSlop={12} style={styles.back} accessibilityRole="button">
         <Text style={styles.backText}>← Выйти из комнаты</Text>
       </Pressable>
-
-      <Text style={styles.heading}>Комната</Text>
-      <Tape label={`Код: ${view.code}`} size={36} rotate="-2deg" style={styles.codeTape} />
+        <MotionSwitch compact/>
+      </Block>
+      <Readout kind="page" style={styles.heading}>Комната</Readout>
+      <Counter label={`Код: ${view.code}`} size={32} style={styles.codeTape} />
       <Text style={styles.woodNote}>
         {lan
           ? 'Сообщите код друзьям: «Войти по коду», подключившись к той же Wi-Fi сети или к точке доступа этого телефона.'
@@ -225,10 +234,10 @@ function Lobby({
           Комнату держит этот телефон. Не сворачивайте приложение и не блокируйте экран, пока идёт игра.
         </Text>
       )}
-      {!linkOk && <Text style={styles.offline}>Нет связи с сервером, переподключаемся…</Text>}
+      {!linkOk && <Readout kind="error" style={styles.offline}>Нет связи с сервером, переподключаемся…</Readout>}
 
-      <Paper rotate="-0.5deg" style={styles.list}>
-        <Stamp label="У двери" size={17} rotate="-3deg" />
+      <Panel style={styles.list}>
+        <Stamp label="У двери" size={16} color={colors.amber} rotate="0deg"/>
         <Text style={styles.settings}>
           {MODE_TEXT[view.settings.hostMode]}; ведущий {view.settings.hostPlays ? 'тоже играет' : 'не играет'}; на
           обсуждение {view.settings.discussionSeconds} с, на голосование {view.settings.votingSeconds ?? 30} с.
@@ -242,16 +251,16 @@ function Lobby({
           ].filter(Boolean);
           const actions = memberActions(m);
           return (
-            <View key={m.id} style={styles.member}>
+            <Block key={m.id} style={styles.member} index={i}>
               <View style={styles.memberHead}>
-                <Text style={[styles.dot, { color: m.online ? colors.good : colors.paperLine }]}>●</Text>
+                <Readout cue={m.online} style={[styles.dot, { color: m.online ? colors.good : colors.edge }]}>●</Readout>
                 <Text style={styles.memberName} numberOfLines={1}>
                   {i + 1}. {m.name}
                 </Text>
-                {marks.length > 0 && <Text style={styles.memberMarks}>{marks.join(', ')}</Text>}
+                {marks.length > 0 && <Readout kind="rise" cue={marks.join()} style={styles.memberMarks}>{marks.join(', ')}</Readout>}
               </View>
               {voteMode && !m.isBot && (
-                <Text style={styles.memberVotes}>Голосов за ведущего: {m.hostVotes}</Text>
+                <Readout cue={m.hostVotes} style={styles.memberVotes}>Голосов за ведущего {m.hostVotes}</Readout>
               )}
               {actions.length > 0 && (
                 <View style={styles.memberActions}>
@@ -262,13 +271,13 @@ function Lobby({
                   ))}
                 </View>
               )}
-            </View>
+            </Block>
           );
         })}
-      </Paper>
+      </Panel>
 
-      {error && <Text style={styles.error}>{error}</Text>}
-      <Text style={styles.woodText}>{waitText}</Text>
+      {error && <Readout cue={error} kind="error" style={styles.error}>{error}</Readout>}
+      <Readout kind="fade" cue={waitText} style={styles.description}>{waitText}</Readout>
 
       {admin && (
         <>
@@ -284,16 +293,16 @@ const styles = StyleSheet.create({
   inviteBtn: { marginBottom: spacing.md },
   container: { paddingHorizontal: spacing.xl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  loadingText: { fontFamily: fonts.type, fontSize: 15, color: colors.onWood, marginTop: spacing.lg, textAlign: 'center' },
+  loadingText: { fontFamily: fonts.type, fontSize: 15, color: colors.text, marginTop: spacing.lg, textAlign: 'center' },
   loadingBtn: { marginTop: spacing.xl, alignSelf: 'stretch' },
   back: { alignSelf: 'flex-start', marginBottom: spacing.lg },
-  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.onWoodMuted },
+  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   heading: {
     fontFamily: fonts.display,
     fontSize: 32,
     lineHeight: 40,
     letterSpacing: 2,
-    color: colors.onWood,
+    color: colors.text,
     textTransform: 'uppercase',
     textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.6)',
@@ -301,49 +310,50 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
   },
   codeTape: { marginTop: spacing.md },
-  woodText: { fontFamily: fonts.type, fontSize: 15, lineHeight: 22, color: colors.onWood, marginTop: spacing.lg },
-  woodNote: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.onWoodMuted, marginTop: spacing.md, textAlign: 'center' },
+  description: { fontFamily: fonts.type, fontSize: 15, lineHeight: 22, color: colors.text, marginTop: spacing.lg },
+  woodNote: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: spacing.md, textAlign: 'center' },
   hostWarn: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.onWood,
+    color: colors.text,
     textAlign: 'center',
     marginTop: spacing.md,
     borderWidth: 1.5,
-    borderColor: colors.onWoodMuted,
+    borderColor: colors.muted,
     padding: spacing.sm,
-    borderRadius: 3,
+    borderRadius: 10,
   },
   offline: { fontFamily: fonts.body, fontSize: 14, color: '#ffb3a8', textAlign: 'center', marginTop: spacing.sm },
   list: { marginTop: spacing.xl },
-  settings: { fontFamily: fonts.type, fontSize: 13, lineHeight: 18, color: colors.inkSoft, marginTop: spacing.md, marginBottom: spacing.sm },
-  member: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.paperLine },
+  settings: { fontFamily: fonts.type, fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: spacing.md, marginBottom: spacing.sm },
+  member: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.edge },
   memberHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dot: { fontSize: 12 },
-  memberName: { flexShrink: 1, fontFamily: fonts.type, fontSize: 16, color: colors.ink },
-  memberMarks: { fontFamily: fonts.type, fontSize: 13, color: colors.stamp },
-  memberVotes: { fontFamily: fonts.type, fontSize: 13, color: colors.inkSoft, marginLeft: 20, marginTop: 2 },
+  memberName: { flexShrink: 1, fontFamily: fonts.type, fontSize: 16, color: colors.text },
+  memberMarks: { fontFamily: fonts.type, fontSize: 13, color: colors.bad },
+  memberVotes: { fontFamily: fonts.type, fontSize: 13, color: colors.muted, marginLeft: 20, marginTop: 2 },
   memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginLeft: 20, marginTop: 4 },
   memberAction: {
     fontFamily: fonts.display,
     fontSize: 13,
     letterSpacing: 1,
-    color: colors.stampBlue,
+    color: colors.good,
     textTransform: 'uppercase',
     borderWidth: 1.5,
-    borderColor: colors.stampBlue,
+    borderColor: colors.good,
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 7, borderRadius: 8,
   },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   error: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: '#fff',
-    backgroundColor: colors.stamp,
+    color: colors.onAccent,
+    backgroundColor: colors.bad,
     padding: spacing.md,
-    borderRadius: 3,
+    borderRadius: 10,
     marginTop: spacing.lg,
   },
   btn: { marginTop: spacing.md },

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1419">
+<title>Убежище — игра для компании в браузере и на Android</title>
+<meta name="description" content="Мест хватит только половине группы. Раскройте карты, убедите друзей и решите, кто попадёт в бункер. Играйте в браузере или скачайте «Убежище» для Android.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="Убежище — игра для компании в браузере и на Android">
+<meta property="og:description" content="Мест хватит только половине группы. Убедите остальных, что без вас им не выжить.">
+<meta property="og:image" content="https://ubezhishe-poplavok.msk1.amvera.tech/door.webp">
+<link rel="preload" href="door.webp" as="image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2036%2036%22%20fill%3D%22%23ffc048%22%3E%3Cpath%20d%3D%22M1%2027%2015.4%203H21L6.5%2027ZM10%2027l12.5-21L35%2027h-6L22.5%2016%2016%2027ZM1%2030h34v3H1z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="/motion.css">
+<script src="/motion.js"></script>
+</head>
+<body id="top" class="site">
+<header><div class="wrap row">
+<a href="#top" class="logo"><svg viewBox="0 0 36 36" width="36" fill="currentColor" aria-hidden="true"><path d="M1 27 15.4 3H21L6.5 27ZM10 27l12.5-21L35 27h-6L22.5 16 16 27ZM1 30h34v3H1z"/></svg>УБЕЖИЩЕ</a>
+<nav><a href="#game">Об игре</a><a href="#rules">Как играть</a><a href="#faq">Вопросы</a></nav>
+<button class="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать</button>
+</div></header>
+<main>
+<section id="game">
+<div class="atmosphere" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="wrap intro">
+<div class="label"><svg viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8"/><circle cx="12" cy="12" r="1.5"/></svg>Сигнал 7-Б</div>
+<h1>
+<svg class="wordmark" role="img" aria-label="Убежище" viewBox="0 0 356 62" fill="currentColor" fill-rule="evenodd">
+ <path d="M0 1h14l6 23h2l5-23h14L27 48l-8 8H5V44h10l1-4H11L0 1Z"/>
+ <path d="M45 1h38v12H59v8h17l8 7v20l-8 8H45Zm14 31v12h11V32Z"/>
+ <path d="M90 1h36v12h-22v9h18v11h-18v11h22v12H90Z"/>
+ <path d="M130 1h15l8 21h4V1h14v21h4l8-21h15l-11 26 12 29h-15l-9-23h-4v23h-14V33h-4l-9 23h-15l12-29Z"/>
+ <path d="M203 1h13v30l12-30h14v55h-13V26l-12 30h-14Z"/>
+ <path d="M248 1h13v43h8V1h13v43h8V1h13v43h5v18h-12v-6h-48Z"/>
+ <path d="M314 1h40v12h-26v9h21v11h-21v11h26v12h-40Z"/>
+ </svg>
+</h1>
+<p>Мест в бункере хватит только половине группы. Убедите остальных, что без вас им не выжить.</p>
+<div class="launch">
+<a class="play" href="/play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 3.5a1 1 0 0 1 1.5-.86l14 8.5a1 1 0 0 1 0 1.72l-14 8.5A1 1 0 0 1 6 20.5Z"/></svg>Играть в браузере</a>
+<div class="stores">
+<a class="ru" href="https://www.rustore.ru/catalog/app/ru.ubezhishe.bunker"><svg viewBox="0 0 32 32" fill="currentColor"><path d="M2 9q0-3 3-2l13 3q3 1 3 4v14q0 3-3 2L5 27q-3-1-3-4zM8 5q0-3 3-2l12 3q3 1 3 4v14l-3 1V14q0-5-5-6zM15 2q0-2 3-1l10 2q3 1 3 4v13l-3 1V10q0-5-5-6z"/></svg><span>Скачать в<b>RuStore</b></span></a>
+<a href="https://github.com/Joker201-prog/bunker-app/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.8 11.8 0 0 0-3.7 23c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.2-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.6 4.7 18.6 5 18.6 5c.7 1.7.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.4 5.9.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5"/></svg><span>Скачать APK с<b>GitHub</b></span></a>
+</div>
+</div>
+</div>
+</section>
+<div class="stats"><div class="wrap row">
+<div><strong>4–16</strong>игроков</div><div><strong>5</strong>раундов</div><div><strong>76</strong>катастроф</div><div><strong>900</strong>карт персонажей</div>
+</div></div>
+<section class="wrap block" id="rules">
+<div class="label">Сценарий партии</div><h2>Как играть</h2>
+<div class="steps">
+<article><img src="home.jpg" width="780" height="1688" loading="lazy" alt="Главный экран"><h3>Создайте комнату</h3><p>Отправьте друзьям ссылку или код. Для одиночной игры добавьте ботов.</p></article>
+<article><img src="dossier.jpg" width="780" height="1688" loading="lazy" alt="Досье"><h3>Изучите досье</h3><p>У каждого девять карт. Сначала назовите профессию, затем решайте, что открыть в следующем раунде.</p></article>
+<article><img src="table.jpg" width="780" height="1688" loading="lazy" alt="Игровой стол"><h3>Защитите своё место</h3><p>Обсудите катастрофу. Чем ваша профессия, багаж или хобби помогут группе?</p></article>
+<article><img src="vote.jpg" width="780" height="1688" loading="lazy" alt="Голосование"><h3>Сделайте выбор</h3><p>Проголосуйте, кто останется за дверью. В финале узнаете, сможет ли группа выжить.</p></article>
+</div><small>Экраны из концепта «Сигнал 7-Б». Интерфейс установленной версии может отличаться.</small>
+</section>
+<section class="wrap block" id="faq">
+<h2>Вопросы об игре</h2>
+<details><summary>Как играть на iPhone или компьютере?</summary><p><a href="/play">Откройте игру в браузере</a> и введите имя. Создайте комнату для друзей или выберите «С ботами». Устанавливать приложение не обязательно.</p></details>
+<details><summary>Можно играть без интернета?</summary><p>В браузере откройте игру с интернетом и дождитесь сохранения файлов. Затем можно играть с ботами без сети. В Android-приложении также можно играть с друзьями в одной сети Wi-Fi.</p></details>
+<details><summary>Как присоединиться к друзьям?</summary><p>На телефоне или компьютере откройте ссылку от ведущего либо выберите «Войти по коду». Браузер и Android-приложение используют общие комнаты с четырёхзначным кодом. Пятизначный код для Wi-Fi работает только в приложении.</p></details>
+<details><summary>Как установить игру на Android?</summary><p>Выберите RuStore и нажмите «Установить». На GitHub откройте раздел Assets в последнем релизе, скачайте файл с расширением .apk и откройте его на телефоне.</p></details>
+</section>
+</main>
+<footer class="wrap row"><a href="#top">↑ Наверх</a>
+<button type="button" class="motion-switch" data-motion-switch aria-label="Анимации" aria-pressed="true">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg><span>Анимации</span>
+</button><button class="download">Скачать для Android</button></footer>
+<dialog aria-label="Скачать игру"><form method="dialog"><button aria-label="Закрыть">×</button></form><h3>Скачать для Android</h3></dialog>
+
+</body></html>

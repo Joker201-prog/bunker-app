@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="356" height="62" role="img" aria-label="Убежище" viewBox="0 0 356 62" fill="#FFF4D9" fill-rule="evenodd">
+ <path d="M0 1h14l6 23h2l5-23h14L27 48l-8 8H5V44h10l1-4H11L0 1Z"/>
+ <path d="M45 1h38v12H59v8h17l8 7v20l-8 8H45Zm14 31v12h11V32Z"/>
+ <path d="M90 1h36v12h-22v9h18v11h-18v11h22v12H90Z"/>
+ <path d="M130 1h15l8 21h4V1h14v21h4l8-21h15l-11 26 12 29h-15l-9-23h-4v23h-14V33h-4l-9 23h-15l12-29Z"/>
+ <path d="M203 1h13v30l12-30h14v55h-13V26l-12 30h-14Z"/>
+ <path d="M248 1h13v43h8V1h13v43h8V1h13v43h5v18h-12v-6h-48Z"/>
+ <path d="M314 1h40v12h-26v9h21v11h-21v11h26v12h-40Z"/>
+ </svg>

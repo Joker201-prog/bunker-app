@@ -1,12 +1,13 @@
+import { Block, Pressable, Readout } from '../ui/anim';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { TAG_LABEL } from '../data/cards';
 import { monthsText } from '../game/engine';
 import type { GameState } from '../game/types';
 import { colors, fonts, spacing } from '../theme';
-import { Paper } from './Desk';
+import { Panel } from './Desk';
 
-/** Лист «Событие: катастрофа» — как приколотая к делу сводка. */
+/** Краткая и полная сводка катастрофы. */
 export function EventSheet({
   state,
   expanded,
@@ -19,7 +20,7 @@ export function EventSheet({
   const c = state.catastrophe;
   return (
     <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }}>
-      <Paper rotate="0.8deg">
+      <Panel>
         <View style={styles.headRow}>
           <View style={styles.box}>
             <Text style={styles.boxText}>Событие:</Text>
@@ -32,7 +33,7 @@ export function EventSheet({
           {c.kind}, сложность {c.difficulty} из 3 · в бункере {monthsText(c.months)}
         </Text>
         {expanded && <EventDetails state={state} />}
-      </Paper>
+      </Panel>
     </Pressable>
   );
 }
@@ -42,7 +43,7 @@ export function EventSheet({
 export function EventDetails({ state }: { state: GameState }) {
   const c = state.catastrophe;
   return (
-    <View>
+    <Block kind="rise">
     <Text style={styles.text}>{c.text}</Text>
 
     <Text style={styles.sub}>Население:</Text>
@@ -83,13 +84,13 @@ export function EventDetails({ state }: { state: GameState }) {
     )}
 
     <Text style={styles.sub}>Что есть в бункере:</Text>
-    {state.bunker.map((b) => (
-      <Text key={b.title} style={styles.text}>
+    {state.bunker.map((b, i) => (
+      <Readout kind="rise" index={i} key={b.title} style={styles.text}>
         <Text style={{ color: b.bonus >= 0 ? colors.good : colors.bad }}>{b.bonus >= 0 ? '+ ' : '− '}</Text>
         {b.title}. {b.text}
-      </Text>
+      </Readout>
     ))}
-    </View>
+    </Block>
   );
 }
 
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   box: {
     borderWidth: 3,
-    borderColor: colors.stamp,
+    borderColor: colors.bad,
     paddingHorizontal: 10,
     paddingVertical: 4,
     transform: [{ rotate: '-2deg' }],
@@ -107,21 +108,21 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 20,
     lineHeight: 24,
-    color: colors.stamp,
+    color: colors.bad,
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
-  toggle: { fontFamily: fonts.type, fontSize: 13, color: colors.inkSoft, textDecorationLine: 'underline' },
+  toggle: { fontFamily: fonts.type, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
   title: {
     fontFamily: fonts.display,
     fontSize: 24,
     lineHeight: 30,
-    color: colors.ink,
+    color: colors.text,
     marginTop: spacing.md,
     letterSpacing: 0.5,
   },
-  text: { fontFamily: fonts.type, fontSize: 14, lineHeight: 21, color: colors.ink, marginTop: spacing.xs },
-  sub: { fontFamily: fonts.type, fontSize: 14, lineHeight: 21, color: colors.inkSoft, marginTop: spacing.md },
-  meta: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.inkSoft, marginTop: 2 },
-  strong: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 21, color: colors.stamp, marginTop: spacing.xs },
+  text: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.text, marginTop: spacing.xs },
+  sub: { fontFamily: fonts.type, fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: spacing.md },
+  meta: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 2 },
+  strong: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 21, color: colors.bad, marginTop: spacing.xs },
 });

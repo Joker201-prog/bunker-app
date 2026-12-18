@@ -2,22 +2,22 @@
   "expo": {
     "name": "Убежище",
     "slug": "ubezhishe",
-    "version": "0.10.2",
+    "version": "0.11.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#2b1d13",
+    "backgroundColor": "#0b1419",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#2b1d13"
+      "backgroundColor": "#0b1419"
     },
     "android": {
       "package": "ru.ubezhishe.bunker",
-      "versionCode": 13,
+      "versionCode": 14,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2b1d13"
+        "backgroundColor": "#0b1419"
       }
     },
     "scheme": "ubezhishe"

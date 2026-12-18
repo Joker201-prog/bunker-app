@@ -102,7 +102,9 @@ export interface RoundResult {
   tally: Record<string, number>;
   eliminated: string[];
   shieldBlocked: string[];
+  hadBallot?: boolean;
   tieBroken: boolean;
+  openVotes?: Record<string,string>;
 }
 
 export interface FinalReport {
@@ -123,9 +125,14 @@ export interface RevealEntry {
   kind: CardKind;
   /** Раскрыта автоматически (игрок не успел или ведущий пропустил ход). */
   auto?: boolean;
+  condition?: boolean;
 }
 
 export interface GameState {
+  effects?: import('./special/model').Effects;
+  secrets?: import('./special/model').Secrets;
+  offer?: import('./special/model').Offer;
+  question?: import('./special/model').Question;
   /** Уникальный id партии (для личных заметок на телефоне). */
   id: string;
   /** Кто управляет переходами между этапами. null — партия без ведущего. */

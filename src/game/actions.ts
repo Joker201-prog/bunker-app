@@ -20,10 +20,17 @@ import {
   startTimer,
   startVoting,
 } from './engine';
+import { eligible } from './special/ballot';
+import { offerFor, questionFor } from './special/choices';
+import { candidate, eventFor, silence, type ConditionAction } from './special/model';
+import { playSpecial } from './special/play';
+import { conditionTick } from './special/round';
+import { answer, settle } from './special/tasks';
 import { rng } from './rng';
 import type { Card, CardKind, GameState } from './types';
 
 export type Action =
+  | ConditionAction
   | { type: 'reveal'; kind: CardKind }
   | { type: 'chat'; text: string }
   | { type: 'vote'; target: string }
@@ -45,7 +52,17 @@ export function applyAction(s: GameState, actorId: string, a: Action, now: numbe
   const me = s.players.find((p) => p.id === actorId);
   const fail = (error: string): ActionResult => ({ ok: false, error });
 
+  if (a.type === 'answerSpecial' || a.type === 'passSpecial') {
+    const next = answer(s,actorId,a,now);
+    return typeof next === 'string' ? fail(next) : { ok:true, state:next };
+  }
+  if (s.effects?.pending && a.type !== 'chat') return fail('Сначала завершите решение по особому условию.');
+  if (s.effects?.silenceUntil && a.type !== 'chat') return fail('Дождитесь окончания минуты тишины.');
   switch (a.type) {
+    case 'useSpecial': {
+      const next = playSpecial(s,actorId,a,now);
+      return typeof next === 'string' ? fail(next) : { ok:true, state:settle(next,now) };
+    }
     case 'reveal': {
       if (!me) return fail('Вы не участвуете в партии');
       if (!me.alive) return fail('Вы выбыли');
@@ -55,13 +72,15 @@ export function applyAction(s: GameState, actorId: string, a: Action, now: numbe
       if (turn !== actorId) {
         return fail(turn ? `Сейчас ход: ${playerById(s, turn).name}` : 'В этом раунде все уже раскрыли карты');
       }
-      const next = revealCard(s, actorId, a.kind);
+      const next = revealCard(s, actorId, a.kind, false, now);
       if (next === s) return fail('Эту карту сейчас раскрыть нельзя');
       return { ok: true, state: next };
     }
     case 'chat': {
       const text = String(a.text ?? '').trim();
       if (!text) return fail('Пустое сообщение');
+      const blocked = silence(s,actorId,now);
+      if (blocked) return fail(blocked);
       if (!isHost && (!me || !me.alive)) return fail('Выбывшие игроки не участвуют в обсуждении');
       return { ok: true, state: addChat(s, actorId, text) };
     }
@@ -71,9 +90,12 @@ export function applyAction(s: GameState, actorId: string, a: Action, now: numbe
       if (a.target === actorId) return fail('Нельзя голосовать против себя');
       const target = s.players.find((p) => p.id === a.target);
       if (!target || !target.alive) return fail('Такого игрока нет у двери');
+      if (!eligible(s,actorId)) return fail('Сейчас у вас нет права голоса.');
+      if (!candidate(s,actorId,a.target)) return fail('Этого кандидата нельзя выбрать.');
+      if (s.secrets?.ally?.[0] === actorId && s.secrets.ally[1] === a.target) return fail('Выберите другого игрока, чтобы союзник поддержал вас.');
       let next = castVote(s, actorId, a.target);
       // Когда проголосовали все люди, голоса подсчитываются сами.
-      if (allHumansVoted(next)) next = resolveRound(next);
+      if (allHumansVoted(next)) next = resolveRound(next,now);
       return { ok: true, state: next };
     }
     case 'advance': {
@@ -101,7 +123,7 @@ export function applyAction(s: GameState, actorId: string, a: Action, now: numbe
       if (!isHost) return fail('Это делает ведущий');
       const turn = currentTurn(s);
       if (!turn) return fail('Все уже раскрыли карты');
-      return { ok: true, state: skipTurn(s) };
+      return { ok: true, state: skipTurn(s,now) };
     }
   }
   return fail('Неизвестное действие');
@@ -113,9 +135,9 @@ export function advance(s: GameState, now: number = Date.now()): GameState {
     case 'table':
       return startDiscussion(s, now);
     case 'discussion':
-      return startVoting(s);
+      return startVoting(s,now);
     case 'voting':
-      return resolveRound(s);
+      return resolveRound(s,now);
     case 'result':
       return nextRound(s, now);
     default:
@@ -128,14 +150,16 @@ export function advance(s: GameState, now: number = Date.now()): GameState {
  * Возвращает то же состояние, если ничего не изменилось.
  */
 export function tick(s: GameState, now: number = Date.now()): GameState {
+  const effect = conditionTick(s,now);
+  if (effect) return effect;
   if (s.stage === 'table') return botTurn(s, now);
   if (s.stage === 'voting') {
-    return s.votingEndsAt !== null && now >= s.votingEndsAt ? resolveRound(s) : s;
+    return s.votingEndsAt !== null && now >= s.votingEndsAt ? resolveRound(s,now) : s;
   }
   if (s.stage !== 'discussion') return s;
-  if (s.discussionEndsAt !== null && now >= s.discussionEndsAt) return startVoting(s);
+  if (s.discussionEndsAt !== null && now >= s.discussionEndsAt) return startVoting(s,now);
   if (s.nextBotChatAt !== null && now >= s.nextBotChatAt) {
-    const said = botMessage(s);
+    const said = botMessage(s,now);
     return { ...said, nextBotChatAt: now + 3500 + Math.floor(rng.next() * 2500) };
   }
   return s;
@@ -144,7 +168,7 @@ export function tick(s: GameState, now: number = Date.now()): GameState {
 /** Секунды до конца обсуждения или голосования; null — таймер не запущен. */
 export function secondsLeft(s: GameState, now: number = Date.now()): number | null {
   const end = s.stage === 'discussion' ? s.discussionEndsAt : s.stage === 'voting' ? s.votingEndsAt : null;
-  if (end === null) return null;
+  if (end === null || s.effects?.pending || s.effects?.silenceUntil) return null;
   return Math.max(0, Math.ceil((end - now) / 1000));
 }
 
@@ -163,5 +187,16 @@ export function viewFor(s: GameState, viewerId: string | null): GameState {
   });
   const votes: Record<string, string> = {};
   for (const [voter, target] of Object.entries(s.votes)) votes[voter] = voter === viewerId ? target : '?';
-  return { ...s, players, votes };
+  // Ни очередь заданий, ни секреты других игроков в JSON вообще не попадают.
+  const { secrets: _private, effects, ...visible } = s;
+  const viewer = viewerId ?? '';
+  return {
+    ...visible, players, votes,
+    effects: effects && {
+      ...effects,
+      events: effects.events.map(event => eventFor(s,event,viewer)),
+      extra: effects.extra[viewer] ? { [viewer]: effects.extra[viewer] } : {},
+    },
+    offer: offerFor(s,viewer), question: questionFor(s,viewer),
+  };
 }

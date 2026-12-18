@@ -1,8 +1,9 @@
+import { windows } from '../game/special/choices';
 /**
  * «Информация»: вся библиотека карт и событий с поиском. Открывается из меню перед игрой.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, FlatList, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BAGGAGE,
@@ -20,9 +21,11 @@ import {
   SPECIALS,
   TAG_LABEL,
 } from '../data/cards';
+import { splitDescription, usefulness } from '../data/description';
 import { monthsText } from '../game/engine';
 import type { Card, Catastrophe, Tag } from '../game/types';
-import { colors, fonts, spacing } from '../theme';
+import { Block, Pressable, Readout, TextInput } from '../ui/anim';
+import { colors, fonts, images, spacing } from '../theme';
 
 type SectionKey =
   | 'events'
@@ -48,41 +51,6 @@ const SECTIONS: { key: SectionKey; label: string; cards?: readonly Card[] }[] = 
   { key: 'baggage', label: 'Багаж', cards: BAGGAGE },
   { key: 'special', label: 'Особые условия', cards: SPECIALS },
 ];
-
-/** Подписи внутри описаний карт в библиотеке — по ним текст делится на абзацы. */
-const LABELS = ['Что это', 'Аргумент в споре', 'В бункере', 'Нужно для работы', 'Идея способности', 'Снимается', 'Лечится/компенсируется', 'Теги'];
-const LABEL_RE = new RegExp(`(${LABELS.map((l) => l.replace('/', '\\/')).join('|')}):`, 'g');
-
-interface Part {
-  label: string | null;
-  text: string;
-}
-
-function splitDescription(desc: string): Part[] {
-  const parts: Part[] = [];
-  let last = 0;
-  let label: string | null = null;
-  for (const m of desc.matchAll(LABEL_RE)) {
-    const chunk = desc.slice(last, m.index).trim();
-    if (chunk) parts.push({ label, text: chunk });
-    label = m[1];
-    last = (m.index ?? 0) + m[0].length;
-  }
-  const tail = desc.slice(last).trim();
-  if (tail) parts.push({ label, text: tail });
-  return parts
-    .filter((p) => p.label !== 'Теги' && !/^[—-]\.?$/.test(p.text))
-    .map((p) => (p.label === 'Снимается' ? { ...p, text: translateTags(p.text) } : p));
-}
-
-/** «psychology, medicine.» → «психология, медицина.» */
-function translateTags(text: string): string {
-  return text.replace(/\b[a-z]+\b/g, (w) => (w in TAG_LABEL ? TAG_LABEL[w as Tag] : w));
-}
-
-function usefulness(card: Card): number {
-  return Math.round(card.value / 1.5 + 3);
-}
 
 function tagsText(tags: Tag[]): string {
   return tags.map((t) => TAG_LABEL[t]).join(', ');
@@ -129,11 +97,11 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
   }
 
   const header = (
-    <View>
+    <Block kind="page">
       <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" style={styles.back}>
         <Text style={styles.backText}>← Назад</Text>
       </Pressable>
-      <Text style={styles.heading}>Информация</Text>
+      <Readout kind="rise" style={styles.heading}>Картотека</Readout>
       <Text style={styles.lead}>Все карты и события игры. Нажмите на карточку, чтобы прочитать её полностью.</Text>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -166,17 +134,17 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
         value={query}
         onChangeText={setQuery}
         placeholder={section === 'events' ? 'Поиск по событиям' : `Поиск: ${current.label.toLowerCase()}`}
-        placeholderTextColor={colors.onWoodMuted}
+        placeholderTextColor={colors.muted}
         style={styles.search}
         autoCorrect={false}
       />
-      <Text style={styles.count}>
+      <Readout kind="fade" cue={section + (group ?? '')} style={styles.count}>
         Найдено: {section === 'events' ? events.length : cards.length}
-      </Text>
-    </View>
+      </Readout>
+    </Block>
   );
 
-  const empty = <Text style={styles.empty}>Ничего не найдено. Попробуйте другое слово.</Text>;
+  const empty = <Readout kind="rise" style={styles.empty}>Ничего не найдено. Попробуйте другое слово.</Readout>;
 
   if (section === 'events') {
     return (
@@ -187,8 +155,10 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
         ListEmptyComponent={empty}
         contentContainerStyle={[styles.list, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <Block kind="rise" index={index < 6 ? index : 0}>
           <EventItem event={item} open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)} />
+          </Block>
         )}
       />
     );
@@ -203,13 +173,15 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
       contentContainerStyle={[styles.list, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={12}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
+        <Block kind="rise" index={index < 6 ? index : 0}>
         <CardItem
           card={item}
           section={section}
           open={open === item.id}
           onToggle={() => setOpen(open === item.id ? null : item.id ?? null)}
         />
+        </Block>
       )}
     />
   );
@@ -223,7 +195,7 @@ function Chip({ label, on, onPress, small }: { label: string; on: boolean; onPre
       accessibilityState={{ selected: on }}
       style={[styles.chip, small && styles.chipSmall, on && styles.chipOn]}
     >
-      <Text style={[styles.chipText, small && styles.chipTextSmall, on && styles.chipTextOn]}>{label}</Text>
+      <Readout active={on} style={[styles.chipText, small && styles.chipTextSmall, on && styles.chipTextOn]}>{label}</Readout>
     </Pressable>
   );
 }
@@ -251,12 +223,12 @@ function CardItem({
   const argument = section === 'phobia' ? parts.find((p) => p.label === 'Аргумент в споре')?.text : null;
 
   return (
-    <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.item}>
+    <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={[styles.item, open && styles.open]}>
       <View style={styles.itemHead}>
         <Text style={styles.itemTitle}>{title}</Text>
         {!isSpecial && (
           <Text
-            style={[styles.useful, { color: u >= 4 ? colors.good : u <= 2 ? colors.bad : colors.inkSoft }]}
+            style={[styles.useful, { color: u >= 4 ? colors.good : u <= 2 ? colors.bad : colors.muted }]}
             accessibilityLabel={`Полезность ${u} из 5`}
           >
             {u}/5
@@ -276,12 +248,15 @@ function CardItem({
           {desc}
         </Text>
       )}
+      {isSpecial && open && <Text style={styles.argument}>
+        {windows[Number(card.id?.split('_')[1])] ?? 'Сыграйте карту один раз со второго раунда. Раскрытие и применение — отдельные действия.'}
+      </Text>}
       {open &&
         parts.map((p, i) => (
-          <Text key={i} style={[styles.part, p.label === 'Аргумент в споре' && styles.argument]}>
+          <Readout key={i} kind="rise" index={i} style={[styles.part, p.label === 'Аргумент в споре' && styles.argument]}>
             {p.label && <Text style={styles.partLabel}>{p.label}: </Text>}
             {p.text}
-          </Text>
+          </Readout>
         ))}
     </Pressable>
   );
@@ -289,7 +264,7 @@ function CardItem({
 
 function EventItem({ event, open, onToggle }: { event: Catastrophe; open: boolean; onToggle: () => void }) {
   return (
-    <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.item}>
+    <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={[styles.item, open && styles.open]}>
       <View style={styles.itemHead}>
         <Text style={styles.itemTitle}>{event.title}</Text>
         <Text style={styles.difficulty} accessibilityLabel={`Сложность ${event.difficulty} из 3`}>
@@ -302,7 +277,8 @@ function EventItem({ event, open, onToggle }: { event: Catastrophe; open: boolea
       </Text>
       <Text style={styles.meta}>Без чего не выжить: {tagsText(event.needs)}</Text>
       {open && (
-        <View>
+        <Block kind="rise">
+          <Image source={images.worlds[Math.max(0, EVENT_GROUP_ORDER.indexOf(event.group))]} style={styles.scene} fadeDuration={0}/>
           <Text style={styles.part}>{event.text}</Text>
           <Text style={styles.part}>
             <Text style={styles.partLabel}>Население: </Text>было {event.population}, выжило {event.survivors}.
@@ -331,7 +307,7 @@ function EventItem({ event, open, onToggle }: { event: Catastrophe; open: boolea
               {tagsText(event.useless)}.
             </Text>
           )}
-        </View>
+        </Block>
       )}
     </Pressable>
   );
@@ -340,46 +316,48 @@ function EventItem({ event, open, onToggle }: { event: Catastrophe; open: boolea
 const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.lg },
   back: { alignSelf: 'flex-start', marginBottom: spacing.lg },
-  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.onWoodMuted },
+  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   heading: {
     fontFamily: fonts.display,
     fontSize: 32,
     lineHeight: 40,
     letterSpacing: 2,
-    color: colors.onWood,
+    color: colors.text,
     textTransform: 'uppercase',
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 4,
     textShadowOffset: { width: 0, height: 2 },
   },
-  lead: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.onWood, marginTop: spacing.xs, marginBottom: spacing.md },
+  lead: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text, marginTop: spacing.xs, marginBottom: spacing.md },
   chips: { gap: spacing.sm, paddingVertical: spacing.sm },
   chip: {
     borderWidth: 2,
-    borderColor: 'rgba(234, 220, 191, 0.5)',
-    borderRadius: 3,
+    borderColor: colors.edge,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   chipSmall: { paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1.5 },
-  chipOn: { backgroundColor: colors.paper, borderColor: colors.paper },
-  chipText: { fontFamily: fonts.displayMed, fontSize: 14, letterSpacing: 0.5, color: colors.onWood },
+  chipOn: { backgroundColor: colors.amber, borderColor: colors.amber },
+  chipText: { fontFamily: fonts.display, fontSize: 14, letterSpacing: 0.5, color: colors.text },
   chipTextSmall: { fontFamily: fonts.body, fontSize: 13, letterSpacing: 0 },
-  chipTextOn: { color: colors.ink },
+  chipTextOn: { color: colors.onAccent },
   search: {
     marginTop: spacing.sm,
     fontFamily: fonts.type,
     fontSize: 15,
-    color: colors.onWood,
+    color: colors.text,
     borderBottomWidth: 1.5,
-    borderBottomColor: colors.onWoodMuted,
+    borderBottomColor: colors.muted,
     paddingVertical: 8,
   },
-  count: { fontFamily: fonts.type, fontSize: 12, color: colors.onWoodMuted, marginTop: spacing.sm, marginBottom: spacing.sm },
-  empty: { fontFamily: fonts.type, fontSize: 15, color: colors.onWood, marginTop: spacing.lg, textAlign: 'center' },
+  count: { fontFamily: fonts.type, fontSize: 12, color: colors.muted, marginTop: spacing.sm, marginBottom: spacing.sm },
+  empty: { fontFamily: fonts.type, fontSize: 15, color: colors.text, marginTop: spacing.lg, textAlign: 'center' },
+  open: { borderColor: colors.amber, backgroundColor: colors.raised },
+  scene: { width: '100%', height: 122, borderRadius: 9, marginTop: 10 },
   item: {
-    backgroundColor: colors.paper,
-    borderRadius: 2,
+    backgroundColor: colors.panel,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.line,
     padding: spacing.md,
     marginBottom: spacing.sm,
     elevation: 2,
@@ -389,14 +367,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   itemHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  itemTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.ink },
+  itemTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.text },
   useful: { fontFamily: fonts.type, fontSize: 14 },
-  difficulty: { fontSize: 12, color: colors.stamp, letterSpacing: 1 },
-  difficultyOff: { color: colors.paperLine },
-  explain: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 2 },
-  meta: { fontFamily: fonts.type, fontSize: 12, lineHeight: 17, color: colors.inkSoft, marginTop: 2 },
-  preview: { fontFamily: fonts.type, fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: spacing.xs },
-  part: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: spacing.sm },
-  partLabel: { fontFamily: fonts.bold, color: colors.inkSoft },
-  argument: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.stampBlue, marginTop: spacing.sm },
+  difficulty: { fontSize: 12, color: colors.bad, letterSpacing: 1 },
+  difficultyOff: { color: colors.edge },
+  explain: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.text, marginTop: 2 },
+  meta: { fontFamily: fonts.type, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
+  preview: { fontFamily: fonts.type, fontSize: 13, lineHeight: 18, color: colors.text, marginTop: spacing.xs },
+  part: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.text, marginTop: spacing.sm },
+  partLabel: { fontFamily: fonts.bold, color: colors.muted },
+  argument: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.good, marginTop: spacing.sm },
 });

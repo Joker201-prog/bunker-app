@@ -23,7 +23,18 @@ function lobby(mode, hostPlays, humans = 4, bots = 0) {
 
 // Полная партия через действия; возвращает комнату после финала
 function playThrough(room, label) {
+  // Здесь проверяем базовый протокол с точными таймерами и правами всех игроков.
+  // Только ответная защита — ни один бот не запустит обсуждение по карте.
+  // Партию с произвольной раздачей и решениями проверяет special-sim.js.
+  const deck = require(out + '/data/cards').SPECIALS;
+  const defense = [46, 47, 50, 55, 90];
+  const manual = [3, 4, 6, 7, 8, 9];
   const g0 = room.game;
+  for (const player of g0.players) {
+    const id = (player.isHuman ? manual : defense).shift();
+    if (!id) throw new Error('Не хватает карт для теста протокола');
+    player.cards.special = deck[id - 1];
+  }
   const host = g0.hostId;
   for (let guard = 0; guard < 300 && room.game.stage !== 'final'; guard++) {
     const g = room.game;

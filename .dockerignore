@@ -5,3 +5,5 @@ assets
 .github
 app
 *.apk
+
+server/web/node_modules

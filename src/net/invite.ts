@@ -65,31 +65,34 @@ function escapeHtml(s: string): string {
  * Страничка приглашения. Адрес сервера берётся из адресной строки браузера (location.origin),
  * поэтому работает за любым туннелем.
  */
-export function invitePage(code: string, exists: boolean): string {
+export function invitePage(code: string, exists: boolean, browser = false): string {
   const c = escapeHtml(code);
   const body = exists
     ? `<p>Вас зовут в комнату</p>
   <div class="code">${c}</div>
+  ${browser ? `<a class="btn play" href="/play?code=${c}">Играть в браузере</a>` : ''}
   <a id="open" class="btn" href="#">Открыть в приложении</a>
-  <p class="small">Нет приложения? <a href="${DOWNLOAD_URL}">Скачать «Убежище» для Android</a>,
-  установить и снова открыть эту ссылку.</p>
+  <p class="small"><a href="${DOWNLOAD_URL}">Скачать «Убежище» для Android</a></p>
   <p class="small">Или в приложении: «Войти по коду» → <b>${c}</b></p>`
     : `<p>Комнаты ${c} уже нет: партия закончилась или сервер перезапускали.</p>
-  <p class="small">Попросите ведущего прислать новое приглашение.</p>`;
+  <p class="small">Попросите ведущего прислать новое приглашение.</p>
+  ${browser ? '<a class="btn play" href="/play">Главное меню</a>' : ''}`;
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>«Убежище» — приглашение</title>
+${browser ? '<link rel="stylesheet" href="/motion.css"><script src="/motion.js"></script>' : ''}
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#2b1d13;font-family:system-ui,sans-serif;color:#2a241d}
-main{background:#e2d3b2;max-width:360px;margin:16px;padding:24px;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.5);text-align:center}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1419;font-family:system-ui,sans-serif;color:#f6f4e9}
+main{background:#132027;width:min(90%,390px);padding:26px;box-sizing:border-box;border-radius:18px;border:1px solid #31434c;text-align:center}
 h1{font-size:26px;letter-spacing:2px;text-transform:uppercase;margin:0 0 12px}
-.code{font:700 44px/1.1 monospace;letter-spacing:6px;color:#a8281f;margin:8px 0 20px}
-.btn{display:block;background:#2a241d;color:#eadcbf;text-decoration:none;font-weight:700;padding:14px;border-radius:3px;font-size:17px}
-.small{font-size:14px;line-height:1.45;color:#62574a}
-a{color:#2c4677}
+.code{font:700 44px/1.1 monospace;letter-spacing:6px;color:#ffbf4a;margin:8px 0 20px}
+.btn{display:block;background:#20333d;color:#f6f4e9;text-decoration:none;font-weight:700;padding:14px;border-radius:10px;font-size:17px;margin-bottom:10px}
+.play{background:#ffbf4a;color:#111c22}
+.small{font-size:14px;line-height:1.45;color:#bfccd0}
+a{color:#ffcf72}
 </style></head>
-<body><main>
+<body class="invitation"><main>
   <h1>«Убежище»</h1>
   ${body}
 </main>

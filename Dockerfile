@@ -1,17 +1,20 @@
-# Игровой сервер «Убежища». Собирает только папку server и общую логику игры.
+# Сборка сервера и браузерной игры на общем движке. Expo не требуется.
 FROM node:22-alpine AS build
 WORKDIR /app
-RUN npm install -g typescript@6.0.3 && npm install --no-save @types/node@22
+COPY server/web/package*.json ./server/web/
+RUN npm ci --prefix server/web --include=dev --no-fund --no-audit
 COPY server ./server
 COPY src/game ./src/game
 COPY src/data ./src/data
+COPY src/ui/hatch.ts ./src/ui/
 COPY src/server ./src/server
-COPY src/net/invite.ts ./src/net/invite.ts
-RUN cd server && tsc -p tsconfig.json --typeRoots /app/node_modules/@types
+COPY src/net/invite.ts src/net/api.ts ./src/net/
+RUN npm --prefix server/web run build:all
 
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/server/dist ./dist
+COPY server/public ./public
 ENV PORT=8080
 EXPOSE 8080
 CMD ["node", "dist/server/server.js"]

@@ -34,7 +34,10 @@ export function normalizeServer(raw: string): string {
 
 async function request<T>(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? 12_000);
+  const abort = () => controller.abort();
+  if (init.signal?.aborted) abort();
+  else init.signal?.addEventListener('abort', abort);
+  const timer = setTimeout(abort, init.timeoutMs ?? 12_000);
   try {
     const res = await fetch(url, {
       ...init,
@@ -57,6 +60,7 @@ async function request<T>(url: string, init: RequestInit & { timeoutMs?: number 
     throw new ApiError('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', 0);
   } finally {
     clearTimeout(timer);
+    init.signal?.removeEventListener('abort', abort);
   }
 }
 
@@ -87,10 +91,10 @@ export async function sendAction(s: Session, action: RoomAction): Promise<void> 
 }
 
 /** Долгий запрос: сервер отвечает сразу, если версия новее since, иначе ждёт до 20 секунд. */
-export async function pollState(s: Session, since: number): Promise<RoomView> {
+export async function pollState(s: Session, since: number, signal?: AbortSignal): Promise<RoomView> {
   return request<RoomView>(
     `${s.server}/api/rooms/${s.code}/state?token=${encodeURIComponent(s.token)}&since=${since}`,
-    { timeoutMs: 30_000 },
+    { timeoutMs: 30_000, signal },
   );
 }
 

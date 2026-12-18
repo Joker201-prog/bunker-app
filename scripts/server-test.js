@@ -1,5 +1,5 @@
 // Интеграционный тест сервера по HTTP. Сначала соберите сервер:
-//   cd server && tsc -p tsconfig.json && cd .. && node scripts/server-test.js
+//   npm --prefix server/web run build:all && node scripts/server-test.js
 const { spawn } = require('child_process');
 const path = require('path');
 const PORT = 8787;
@@ -20,6 +20,39 @@ async function main() {
     const health = await (await fetch(BASE + '/health')).json();
     check(health.ok, 'health');
 
+    // На одном домене работают сайт, старые клиенты API и приглашения.
+    const home = await fetch(BASE + '/', { headers: { Accept: 'text/html' } });
+    const landing = await home.text();
+    check(home.ok && home.headers.get('content-type')?.startsWith('text/html'), 'главная страница');
+    check(landing.includes('https://www.rustore.ru/catalog/app/ru.ubezhishe.bunker'), 'ссылка RuStore');
+    check(landing.includes('https://github.com/Joker201-prog/bunker-app/releases/latest'), 'ссылка GitHub');
+    check(landing.includes('href="/play"') && landing.includes('Играть в браузере'), 'кнопка веб-игры');
+    for (const route of ['/play', '/play/', '/play?code=1234']) {
+      const page = await fetch(BASE + route);
+      check(page.ok && (await page.text()).includes('src="/game.js"'), 'игра по адресу ' + route);
+      check(page.headers.get('content-security-policy')?.includes("default-src 'self'"), 'источники игры');
+    }
+    const manifest = await (await fetch(BASE + '/game.webmanifest')).json();
+    check(manifest.start_url === '/play' && manifest.display === 'standalone', 'запуск установленной игры');
+    const compressed = await fetch(BASE + '/game.js', { headers: { 'Accept-Encoding': 'gzip' } });
+    const regular = await fetch(BASE + '/game.js', { headers: { 'Accept-Encoding': 'identity' } });
+    check(compressed.ok && compressed.headers.get('content-encoding') === 'gzip'
+      && regular.ok && !regular.headers.has('content-encoding')
+      && (await regular.text()) === (await compressed.text()), 'сжатая сборка');
+    const api = await (await fetch(BASE + '/', { headers: { Accept: 'application/json' } })).json();
+    check(api.ok && api.name === health.name, 'JSON на главной для клиентов API');
+    for (const [file, mime] of [
+      ['site.css', 'text/css'], ['door.webp', 'image/webp'], ['golostext.ttf', 'font/ttf'],
+      ['play.css', 'text/css'], ['icons.svg', 'image/svg+xml'], ['play-sw.js', 'text/javascript'],
+      ['game.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
+    ]) {
+      const asset = await fetch(BASE + '/' + file, { method: 'HEAD' });
+      check(asset.ok && asset.headers.get('content-type')?.startsWith(mime)
+        && Number(asset.headers.get('content-length')) > 0, 'файл сайта ' + file);
+    }
+    check((await fetch(BASE + '/server.ts')).status === 404, 'исходники сервера должны быть закрыты');
+    check((await fetch(BASE + '/web/main.tsx')).status === 404, 'исходники клиента должны быть закрыты');
+
     // Создатель в режиме «голосование», ведущий играет
     const host = await post('/api/rooms', { name: 'Павел', settings: { hostMode: 'vote', hostPlays: true, discussionSeconds: 30 } });
     check(host.ok && /^\d{4}$/.test(host.code), 'создание комнаты');
@@ -35,6 +68,7 @@ async function main() {
     const html = await page.text();
     check(page.headers.get('content-type').startsWith('text/html'), 'приглашение — html');
     check(html.includes(`>${code}<`) && html.includes('Открыть в приложении') && html.includes('scheme=ubezhishe'), 'приглашение: код и кнопка');
+    check(html.includes(`href="/play?code=${code}"`), 'приглашение с переходом в браузер');
     const noRoom = await (await fetch(`${BASE}/j/0000`)).text();
     check(noRoom.includes("уже нет") && !noRoom.includes('Открыть в приложении'), 'приглашение в несуществующую комнату');
     check((await fetch(`${BASE}/j/12a4`)).status !== 200 || !(await (await fetch(`${BASE}/j/12a4`)).text()).includes('<html'), 'неверный код — не страница');
@@ -73,6 +107,19 @@ async function main() {
     for (let guard = 0; guard < 200; guard++) {
       v = await state(hostClient);
       const g = v.game;
+      if (v.notice) {
+        check((await act(hostClient,{type:'readNotice',id:v.notice.id})).ok,'подтверждение сводки по HTTP');
+        continue;
+      }
+      if (g.question) {
+        for (const c of clients) {
+          const q=(await state(c)).game.question;
+          if (!q?.choices.length) continue;
+          check((await act(c,{type:'answerSpecial',id:q.id,choice:q.choices[0].value})).ok,'ответ на условие по HTTP');
+          break;
+        }
+        continue;
+      }
       if (g.stage === 'final') break;
       if (g.stage === 'table') {
         // Раскрытие по очереди: в свой ход раскрывает человек, за ботов ходит сервер

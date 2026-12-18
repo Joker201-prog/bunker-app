@@ -1,11 +1,13 @@
+import { ConditionHistory } from '../components/Conditions';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Paper, Stamp, WoodHeading } from '../components/Desk';
+import { Panel, Stamp, Heading } from '../components/Desk';
 import { Dossier } from '../components/Dossier';
 import { TAG_LABEL } from '../data/cards';
 import type { GameState } from '../game/types';
-import { colors, fonts, spacing } from '../theme';
+import { Block, Readout } from '../ui/anim';
+import { colors, fonts, images, spacing } from '../theme';
 
 interface Props {
   state: GameState;
@@ -15,9 +17,9 @@ interface Props {
 }
 
 const VERDICT = {
-  thrive: { word: 'Выжили и процветают', color: colors.stampBlue },
-  survive: { word: 'Выжили', color: colors.stampBlue },
-  fall: { word: 'Бункер пал', color: colors.stamp },
+  thrive: { word: 'Выжили и процветают', color: colors.good },
+  survive: { word: 'Выжили', color: colors.good },
+  fall: { word: 'Бункер пал', color: colors.bad },
 };
 
 export function FinalScreen({ state, viewerId, actions }: Props) {
@@ -37,12 +39,15 @@ export function FinalScreen({ state, viewerId, actions }: Props) {
         { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 },
       ]}
     >
-      <Text style={styles.title}>Итоговый отчёт</Text>
+      <Readout kind="page" style={styles.title}>Итог партии</Readout>
+      <Block kind="focus" duration={650}>
+        <Image source={report.verdict === 'fall' ? images.worlds[5] : images.dawn} style={styles.scene} fadeDuration={0}/>
+      </Block>
 
-      <Paper rotate="-0.6deg" style={styles.report}>
+      <Panel style={styles.report}>
         <Text style={styles.label}>Катастрофа:</Text>
         <Text style={styles.catTitle}>{state.catastrophe.title}</Text>
-        <Stamp label={v.word} color={v.color} size={30} rotate="-7deg" style={styles.verdict} />
+        <Stamp label={v.word} color={v.color} size={21} rotate="-2deg" style={styles.verdict} />
         <Text style={styles.text}>{report.headline}</Text>
         <Text style={[styles.text, styles.personal]}>
           {!me
@@ -53,48 +58,50 @@ export function FinalScreen({ state, viewerId, actions }: Props) {
         </Text>
 
         <Text style={styles.label}>Что требовала катастрофа:</Text>
-        {state.catastrophe.needs.map((n) => {
+        {state.catastrophe.needs.map((n, i) => {
           const ok = report.covered.includes(n);
           return (
-            <View key={n} style={styles.needRow}>
+            <Block key={n} index={i} style={styles.needRow}>
               <Text style={[styles.needMark, { color: ok ? colors.good : colors.bad }]}>{ok ? '✓' : '✗'}</Text>
               <Text style={styles.needText}>{TAG_LABEL[n]}</Text>
               <Text style={[styles.needState, { color: ok ? colors.good : colors.bad }]}>
                 {ok ? 'было' : 'не было'}
               </Text>
-            </View>
+            </Block>
           );
         })}
 
         <Text style={[styles.label, styles.gapTop]}>Как это было:</Text>
         {report.lines.map((line, i) => (
-          <Text key={i} style={styles.text}>
+          <Readout key={i} kind="rise" index={i} style={styles.text}>
             — {line}
-          </Text>
+          </Readout>
         ))}
         <Text style={[styles.label, styles.gapTop]}>
           Очки группы: {report.score}. Для выживания нужно от {Math.round(report.base * 0.8)}.
         </Text>
-      </Paper>
+      </Panel>
 
-      <WoodHeading>Кто был внутри</WoodHeading>
+      <Heading>Кто был внутри</Heading>
       {survivors.map((p) => (
         <Dossier key={p.id} player={p} number={numberOf(p.id)} showAll />
       ))}
 
-      <View style={styles.restart}>{actions}</View>
+      <ConditionHistory game={state} viewer={viewerId}/>
+      <Block kind="fade" style={styles.restart}>{actions}</Block>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: spacing.lg },
+  scene: { width: '100%', height: 145, borderRadius: 13, marginBottom: spacing.md },
   title: {
     fontFamily: fonts.display,
     fontSize: 34,
     lineHeight: 42,
     letterSpacing: 2,
-    color: colors.onWood,
+    color: colors.text,
     textAlign: 'center',
     textTransform: 'uppercase',
     marginBottom: spacing.lg,
@@ -103,11 +110,11 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
   },
   report: { marginBottom: spacing.md },
-  label: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.inkSoft },
-  catTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink, letterSpacing: 0.5 },
+  label: { fontFamily: fonts.type, fontSize: 14, lineHeight: 20, color: colors.muted },
+  catTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.text, letterSpacing: 0.5 },
   verdict: { marginVertical: spacing.lg, alignSelf: 'center' },
-  text: { fontFamily: fonts.type, fontSize: 15, lineHeight: 22, color: colors.ink, marginBottom: spacing.xs },
-  personal: { color: colors.inkSoft, marginBottom: spacing.lg },
+  text: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text, marginBottom: spacing.xs },
+  personal: { color: colors.muted, marginBottom: spacing.lg },
   gapTop: { marginTop: spacing.lg },
   needRow: {
     flexDirection: 'row',
@@ -115,10 +122,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: colors.paperLine,
+    borderBottomColor: colors.edge,
   },
   needMark: { width: 16, fontFamily: fonts.bold, fontSize: 16 },
-  needText: { flex: 1, fontFamily: fonts.type, fontSize: 15, color: colors.ink },
+  needText: { flex: 1, fontFamily: fonts.type, fontSize: 15, color: colors.text },
   needState: { fontFamily: fonts.type, fontSize: 14 },
   restart: { marginTop: spacing.lg, gap: spacing.md },
 });

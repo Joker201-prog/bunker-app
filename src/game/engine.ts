@@ -14,17 +14,21 @@ import {
   TAG_LABEL,
   biologyDeck,
 } from '../data/cards';
+import { draft, candidate, silence } from './special/model';
+import { eligible, resolveBallot, voteCount } from './special/ballot';
+import { beginFinal } from './special/finish';
+import { triggerReveal } from './special/cards';
+import { decidePenalty, nextEffects } from './special/round';
+import { settle } from './special/tasks';
+export { monthsText, SURVIVE_K, THRIVE_K } from './report';
 import { chance, pick, rng, shuffle } from './rng';
 import type {
   BunkerCard,
   Card,
   CardKind,
   ChatMessage,
-  FinalReport,
   GameState,
   Player,
-  RoundResult,
-  Tag,
 } from './types';
 
 export const TOTAL_ROUNDS = 5;
@@ -210,7 +214,7 @@ export function playerById(s: GameState, id: string): Player {
 }
 
 export function eliminationsThisRound(s: GameState): number {
-  return s.elimsPerRound[s.round - 1] ?? 0;
+  return voteCount(s);
 }
 
 function mapPlayer(s: GameState, id: string, fn: (p: Player) => Player): GameState {
@@ -234,7 +238,9 @@ export function addChat(s: GameState, authorId: string | null, text: string): Ga
  */
 function beginTable(s: GameState, now: number): GameState {
   const alive = alivePlayers(s).map((p) => p.id);
-  const shift = alive.length ? (s.round - 1) % alive.length : 0;
+  let shift = alive.length ? (s.round - 1) % alive.length : 0;
+  // После страховки или дополнительного отбора число живых может измениться на несколько мест.
+  if (alive.length>1 && alive[shift]===s.turnOrder[0]) shift=(shift+1)%alive.length;
   const turnOrder = [...alive.slice(shift), ...alive.slice(0, shift)];
   return skipFinished({ ...s, turnOrder, turnIndex: 0, nextBotRevealAt: now + BOT_REVEAL_GAP_MS });
 }
@@ -260,11 +266,11 @@ export function currentTurn(s: GameState): string | null {
 export function revealableKinds(s: GameState, p: Player): CardKind[] {
   if (s.revealedThisRound[p.id]) return [];
   if (s.round === 1) return p.revealed.profession ? [] : ['profession'];
-  return KIND_ORDER.filter((k) => !p.revealed[k]);
+  return KIND_ORDER.filter(k => !p.revealed[k] && !s.effects?.locked?.some(x => x.id === p.id && x.kind === k));
 }
 
 /** Раскрыть карту в свой ход. Возвращает то же состояние, если сейчас нельзя. */
-export function revealCard(s: GameState, playerId: string, kind: CardKind, auto = false): GameState {
+export function revealCard(s: GameState, playerId: string, kind: CardKind, auto = false, now = Date.now()): GameState {
   if (s.stage !== 'table') return s;
   if (currentTurn(s) !== playerId) return s;
   const p = playerById(s, playerId);
@@ -280,6 +286,11 @@ export function revealCard(s: GameState, playerId: string, kind: CardKind, auto 
     turnIndex: next.turnIndex + 1,
   };
   next = withMessage(next, null, `${p.name} открывает: ${KIND_LABEL[kind]} — ${p.cards[kind].title}${auto ? ' (автоматически)' : ''}.`);
+  if (next.secrets?.traitor?.[1] === playerId) {
+    const g = draft(next);
+    triggerReveal(g, playerId);
+    next = settle(g,now);
+  }
   return skipFinished(next);
 }
 
@@ -302,19 +313,19 @@ export function botTurn(s: GameState, now: number): GameState {
   const p = playerById(s, id);
   if (p.isHuman) return s;
   const kind = botChoice(s, p);
-  const next = kind ? revealCard(s, id, kind) : skipFinished({ ...s, turnIndex: s.turnIndex + 1 });
+  const next = kind ? revealCard(s, id, kind, false, now) : skipFinished({ ...s, turnIndex: s.turnIndex + 1 });
   return { ...next, nextBotRevealAt: now + BOT_REVEAL_GAP_MS };
 }
 
 /** Раскрыть оставшиеся карты по очереди: боты выбирают сами, людям открывается первая доступная. */
-function revealRemaining(s: GameState): GameState {
+function revealRemaining(s: GameState, now: number): GameState {
   let cur = s;
   for (let guard = 0; guard < 64; guard++) {
     const id = currentTurn(cur);
     if (!id) break;
     const p = playerById(cur, id);
     const kind = p.isHuman ? revealableKinds(cur, p)[0] : botChoice(cur, p);
-    const next = kind ? revealCard(cur, id, kind, p.isHuman) : skipFinished({ ...cur, turnIndex: cur.turnIndex + 1 });
+    const next = kind ? revealCard(cur, id, kind, p.isHuman, now) : skipFinished({ ...cur, turnIndex: cur.turnIndex + 1 });
     if (next === cur) break;
     cur = next;
   }
@@ -322,12 +333,12 @@ function revealRemaining(s: GameState): GameState {
 }
 
 /** Ведущий пропускает ход игрока-человека: ему раскрывается первая доступная карта. */
-export function skipTurn(s: GameState): GameState {
+export function skipTurn(s: GameState, now = Date.now()): GameState {
   const id = currentTurn(s);
   if (!id) return s;
   const p = playerById(s, id);
   const kind = revealableKinds(s, p)[0];
-  return kind ? revealCard(s, id, kind, true) : skipFinished({ ...s, turnIndex: s.turnIndex + 1 });
+  return kind ? revealCard(s, id, kind, true, now) : skipFinished({ ...s, turnIndex: s.turnIndex + 1 });
 }
 
 /** Живые люди, которые ещё не раскрыли карту в этом раунде. */
@@ -345,7 +356,8 @@ export function canLeaveTable(s: GameState, playerId = 'human'): boolean {
 
 export function startDiscussion(s: GameState, now: number = Date.now()): GameState {
   if (s.stage !== 'table') return s;
-  const revealed = revealRemaining(s);
+  const revealed = draft(revealRemaining(s,now));
+  revealed.secrets.botAt = now + 4800;
   const next: GameState = {
     ...revealed,
     stage: 'discussion',
@@ -446,8 +458,8 @@ function candidateLine(s: GameState, bot: Player): string | null {
 }
 
 /** Реплика случайного бота; не повторяет уже сказанное в этом обсуждении. */
-export function botMessage(s: GameState): GameState {
-  const bots = alivePlayers(s).filter((p) => !p.isHuman);
+export function botMessage(s: GameState, now = Date.now()): GameState {
+  const bots = alivePlayers(s).filter(p => !p.isHuman && !silence(s,p.id,now));
   if (bots.length === 0) return s;
 
   // Реплики текущего обсуждения: от конца чата до последнего системного сообщения.
@@ -466,23 +478,25 @@ export function botMessage(s: GameState): GameState {
   return s;
 }
 
-export function startVoting(s: GameState): GameState {
-  if (s.stage !== 'discussion') return s;
+export function startVoting(s: GameState, now = Date.now()): GameState {
+  if (s.stage !== 'discussion' || s.effects?.pending || s.effects?.silenceUntil) return s;
+  const penalty = decidePenalty(s,now);
+  if (penalty) return penalty;
   const base: GameState = { ...s, stage: 'voting', votes: {}, discussionEndsAt: null, votingEndsAt: null, nextBotChatAt: null };
-  if (eliminationsThisRound(s) === 0) return resolveRound(base);
+  if (eliminationsThisRound(s) === 0) return resolveRound(base,now);
   return base;
 }
 
 /** Все живые люди проголосовали. */
 export function allHumansVoted(s: GameState): boolean {
-  return alivePlayers(s).every((p) => !p.isHuman || !!s.votes[p.id]);
+  return alivePlayers(s).every((p) => !p.isHuman || !eligible(s,p.id) || !!s.votes[p.id]);
 }
 
 export function castVote(s: GameState, voterId: string, targetId: string): GameState {
   if (s.stage !== 'voting') return s;
   const voter = playerById(s, voterId);
   const target = playerById(s, targetId);
-  if (!voter.alive || !target.alive || voterId === targetId) return s;
+  if (!eligible(s,voter.id) || !candidate(s,voter.id,target.id)) return s;
   return { ...s, votes: { ...s.votes, [voterId]: targetId } };
 }
 
@@ -505,7 +519,8 @@ export function botsVote(s: GameState): GameState {
   const alive = alivePlayers(s);
   for (const voter of alive) {
     if (voter.isHuman || cur.votes[voter.id]) continue;
-    const targets = alive.filter((p) => p.id !== voter.id);
+    const targets = alive.filter(p => candidate(s,voter.id,p.id));
+    if (!eligible(s,voter.id) || !targets.length) continue;
     const best = targets
       .map((t) => ({ t, v: suspicion(voter, t, s) }))
       .sort((a, b) => b.v - a.v)[0];
@@ -515,73 +530,14 @@ export function botsVote(s: GameState): GameState {
 }
 
 
-export function resolveRound(s: GameState): GameState {
-  if (s.stage !== 'voting') return s;
-  const need = eliminationsThisRound(s);
-  const withBots = need > 0 ? botsVote(s) : s;
-
-  const tally: Record<string, number> = {};
-  for (const p of alivePlayers(withBots)) tally[p.id] = 0;
-  for (const [voterId, targetId] of Object.entries(withBots.votes)) {
-    const voter = playerById(withBots, voterId);
-    const weight = voter.revealed.special && voter.cards.special.effect === 'doubleVote' ? 2 : 1;
-    if (tally[targetId] !== undefined) tally[targetId] += weight;
+export function resolveRound(s: GameState, now = Date.now()): GameState {
+  if (s.stage !== 'voting' || s.effects?.pending) return s;
+  const g = resolveBallot(eliminationsThisRound(s) ? botsVote(s) : s,now);
+  if (g.stage === 'result') {
+    g.secrets.botAt=now+3000;
+    g.secrets.botsPlayed=0;
   }
-
-  let tieBroken = false;
-  const eliminated: string[] = [];
-  const shieldBlocked: string[] = [];
-  let players = withBots.players;
-
-  if (need > 0) {
-    const order = alivePlayers(withBots)
-      .map((p) => ({ p, votes: tally[p.id], tie: rng.next() }))
-      .sort((a, b) => b.votes - a.votes || b.tie - a.tie);
-
-    for (const { p } of order) {
-      if (eliminated.length >= need) break;
-      const shielded =
-        p.revealed.special && p.cards.special.effect === 'shield' && !p.shieldUsed;
-      if (shielded) {
-        shieldBlocked.push(p.id);
-        players = players.map((x) => (x.id === p.id ? { ...x, shieldUsed: true } : x));
-        continue;
-      }
-      eliminated.push(p.id);
-    }
-    // If shields absorbed too many votes, the quota is still filled from the most-voted shielded players.
-    for (const { p } of order) {
-      if (eliminated.length >= need) break;
-      if (!eliminated.includes(p.id)) eliminated.push(p.id);
-    }
-    // Жребий был, только если среди исключённых есть игрок с тем же числом голосов,
-    // что и у оставшегося (не защищённого щитом) игрока.
-    const lastOut = Math.min(...eliminated.map((id) => tally[id]));
-    tieBroken =
-      lastOut > 0 &&
-      order.some(
-        ({ p, votes }) =>
-          !eliminated.includes(p.id) && !shieldBlocked.includes(p.id) && votes === lastOut,
-      );
-    players = players.map((x) =>
-      eliminated.includes(x.id)
-        ? {
-            ...x,
-            alive: false,
-            revealed: Object.fromEntries(KIND_ORDER.map((k) => [k, true])) as Record<CardKind, boolean>,
-          }
-        : x,
-    );
-  }
-
-  const result: RoundResult = {
-    round: withBots.round,
-    tally,
-    eliminated,
-    shieldBlocked,
-    tieBroken,
-  };
-  return { ...withBots, players, stage: 'result', votingEndsAt: null, results: [...withBots.results, result] };
+  return settle(g,now);
 }
 
 export function isLastRound(s: GameState): boolean {
@@ -590,107 +546,20 @@ export function isLastRound(s: GameState): boolean {
 
 export function nextRound(s: GameState, now: number = Date.now()): GameState {
   if (s.stage !== 'result') return s;
+  if (s.effects?.pending) return s;
   if (isLastRound(s)) {
-    return { ...s, stage: 'final', final: buildFinal(s) };
+    const g = draft(s);
+    beginFinal(g);
+    return settle(g,now);
   }
-  const next: GameState = {
+  const next = draft({
     ...s,
     round: s.round + 1,
     stage: 'table',
     votes: {},
     votingEndsAt: null,
     revealedThisRound: {},
-  };
-  return withMessage(beginTable(next, now), null, `Начинается раунд ${next.round}.`);
-}
-
-/** Пороги итога относительно ориентира base (подобраны симуляцией scripts/simulate.js). */
-export const THRIVE_K = 1.0;
-export const SURVIVE_K = 0.6;
-
-export function monthsText(m: number): string {
-  if (m % 12 === 0 && m >= 12) {
-    const y = m / 12;
-    const w = y % 10 === 1 && y % 100 !== 11 ? 'год' : [2, 3, 4].includes(y % 10) && ![12, 13, 14].includes(y % 100) ? 'года' : 'лет';
-    return `${y} ${w}`;
-  }
-  const w = m % 10 === 1 && m % 100 !== 11 ? 'месяц' : [2, 3, 4].includes(m % 10) && ![12, 13, 14].includes(m % 100) ? 'месяца' : 'месяцев';
-  return `${m} ${w}`;
-}
-
-function buildFinal(s: GameState): FinalReport {
-  const survivors = alivePlayers(s);
-  const provided = new Set<Tag>();
-  let cardScore = 0;
-  for (const p of survivors) {
-    for (const k of KIND_ORDER) {
-      const c = p.cards[k];
-      cardScore += c.value;
-      c.tags.forEach((t) => provided.add(t));
-    }
-  }
-  let bunkerScore = 0;
-  for (const b of s.bunker) {
-    bunkerScore += b.bonus;
-    b.tags.forEach((t) => provided.add(t));
-  }
-
-  const covered: Tag[] = [];
-  const missing: Tag[] = [];
-  for (const need of s.catastrophe.needs) {
-    (provided.has(need) ? covered : missing).push(need);
-  }
-  // Остальные ценные при этой катастрофе темы дают небольшой бонус.
-  const extraValued = s.catastrophe.valued.filter((t) => !s.catastrophe.needs.includes(t) && provided.has(t)).length;
-
-  const score = cardScore + bunkerScore + covered.length * 4 + extraValued * 2 - missing.length * 6;
-  // Чем тяжелее катастрофа (1–3), тем больше нужно набрать.
-  const base = survivors.length * (4 + s.catastrophe.difficulty);
-
-  let verdict: FinalReport['verdict'];
-  if (missing.length === 0 && score >= base * THRIVE_K) verdict = 'thrive';
-  else if (score >= base * SURVIVE_K && missing.length <= 1) verdict = 'survive';
-  else verdict = 'fall';
-
-  const term = monthsText(s.catastrophe.months);
-  const lines: string[] = [];
-  for (const need of covered) {
-    const hero = survivors.find((p) => p.cards.profession.tags.includes(need)) ??
-      survivors.find((p) => KIND_ORDER.some((k) => p.cards[k].tags.includes(need)));
-    const card = hero
-      ? KIND_ORDER.map((k) => hero.cards[k]).find((c) => c.tags.includes(need))
-      : undefined;
-    if (hero && card) {
-      lines.push(`С темой «${TAG_LABEL[need]}» справились благодаря игроку ${hero.name} («${card.title}»).`);
-    } else {
-      lines.push(`Тема «${TAG_LABEL[need]}» была закрыта оборудованием бункера.`);
-    }
-  }
-  for (const need of missing) {
-    lines.push(`Никто в бункере не мог обеспечить тему «${TAG_LABEL[need]}», и это стало слабым местом.`);
-  }
-  const flaws = s.bunker.filter((b) => b.bonus < 0);
-  for (const f of flaws) {
-    lines.push(`Проблема бункера: «${f.title}». ${f.text}`);
-  }
-
-  let headline: string;
-  if (verdict === 'thrive') {
-    headline = `Бункер выжил и процветает. Через ${term} люди вышли на поверхность.`;
-  } else if (verdict === 'survive') {
-    headline = `Бункер выжил, но дорогой ценой. Через ${term} вышла лишь часть группы.`;
-  } else {
-    headline = `Бункер не выдержал. Группа погибла, не дождавшись конца катастрофы (нужно было продержаться ${term}).`;
-  }
-
-  return {
-    survivors: survivors.map((p) => p.id),
-    score,
-    base,
-    verdict,
-    headline,
-    lines,
-    covered,
-    missing,
-  };
+  });
+  nextEffects(next);
+  return withMessage(beginTable(settle(next,now), now), null, `Начинается раунд ${next.round}.`);
 }

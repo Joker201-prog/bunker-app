@@ -5,6 +5,7 @@
 import { applyAction, tick, viewFor, type Action } from './actions';
 import { createGame, freeBotNames, MAX_PLAYERS, MIN_PLAYERS, type Participant } from './engine';
 import { pick, rng, shuffle } from './rng';
+import { eventFor, type Notice } from './special/model';
 import type { GameState } from './types';
 
 export type HostMode = 'creator' | 'random' | 'vote';
@@ -27,6 +28,8 @@ export interface Member {
 }
 
 export interface Room {
+  /** Подтверждения независимы. Медленный клиент не блокирует весь стол. */
+  inbox?: Record<string, Notice[]>;
   code: string;
   settings: RoomSettings;
   creatorId: string;
@@ -41,6 +44,7 @@ export interface Room {
 }
 
 export type LobbyAction =
+  | { type: 'readNotice'; id: string }
   | { type: 'addBot' }
   | { type: 'kick'; id: string }
   | { type: 'voteHost'; id: string }
@@ -135,6 +139,17 @@ function bump(room: Room, now: number): Room {
   return { ...room, version: room.version + 1, updatedAt: now };
 }
 
+function saveGame(room: Room, game: GameState, now: number) {
+  const previous = room.game?.effects?.events.length ?? 0;
+  const fresh = game.effects?.events.slice(previous);
+  if (!fresh?.length) return bump({ ...room,game },now);
+  const inbox = { ...room.inbox };
+  for (const m of humans(room)) {
+    inbox[m.id] = [...inbox[m.id] ?? [], ...fresh.map(event => eventFor(game,event,m.id))];
+  }
+  return bump({ ...room,game,inbox },now);
+}
+
 function humans(room: Room): Member[] {
   return room.members.filter((m) => !m.isBot);
 }
@@ -167,6 +182,12 @@ export function applyRoomAction(room: Room, actorId: string, a: RoomAction, now:
   const inLobby = !room.game;
 
   switch (a.type) {
+    case 'readNotice': {
+      const list = room.inbox?.[actorId];
+      if (!list?.length || list[0].id !== a.id) return fail('Сводка уже изменилась.');
+      const inbox = { ...room.inbox, [actorId]:list.slice(1) };
+      return { ok:true, room:bump({ ...room,inbox },now) };
+    }
     case 'addBot': {
       if (!inLobby) return fail('Ботов добавляют в лобби');
       if (!isAdmin) return fail('Ботов добавляет ведущий');
@@ -263,7 +284,7 @@ export function applyRoomAction(room: Room, actorId: string, a: RoomAction, now:
       if (!room.game) return fail('Партия ещё не началась');
       const r = applyAction(room.game, actorId, a as Action, now);
       if (!r.ok) return r;
-      return { ok: true, room: bump({ ...room, game: r.state }, now) };
+      return { ok: true, room: saveGame(room,r.state,now) };
     }
   }
 }
@@ -272,7 +293,7 @@ export function applyRoomAction(room: Room, actorId: string, a: RoomAction, now:
 export function tickRoom(room: Room, now: number): Room {
   if (!room.game) return room;
   const g = tick(room.game, now);
-  return g === room.game ? room : bump({ ...room, game: g }, now);
+  return g === room.game ? room : saveGame(room,g,now);
 }
 
 export interface MemberView {
@@ -284,6 +305,8 @@ export interface MemberView {
 }
 
 export interface RoomView {
+  notice?: Notice;
+  unread?: number;
   code: string;
   you: string;
   settings: RoomSettings;
@@ -300,6 +323,8 @@ export function roomView(room: Room, viewerId: string, now: number): RoomView {
   const votes = new Map<string, number>();
   for (const t of Object.values(room.hostVotes)) votes.set(t, (votes.get(t) ?? 0) + 1);
   return {
+    notice: room.inbox?.[viewerId]?.[0],
+    unread: room.inbox?.[viewerId]?.length,
     code: room.code,
     you: viewerId,
     settings: room.settings,

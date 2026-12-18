@@ -1,15 +1,15 @@
+import { Bulletin } from './src/components/Conditions';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, ImageBackground, Linking, StatusBar, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import { Oswald_500Medium, Oswald_700Bold } from '@expo-google-fonts/oswald';
-import { PTSans_400Regular, PTSans_700Bold } from '@expo-google-fonts/pt-sans';
+import { PTSans_700Bold } from '@expo-google-fonts/pt-sans';
 import { PTMono_400Regular } from '@expo-google-fonts/pt-mono';
-import { Caveat_700Bold } from '@expo-google-fonts/caveat';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useMotionPreference } from './src/ui/motion';
 import { DoorIntro } from './src/components/DoorIntro';
 import { DeskButton } from './src/components/Desk';
-import { secondsLeft } from './src/game/actions';
+import { secondsLeft, viewFor } from './src/game/actions';
 import { newGame } from './src/game/engine';
 import type { RoomSettings } from './src/game/room';
 import type { GameState } from './src/game/types';
@@ -22,7 +22,7 @@ import { GameScreen } from './src/screens/GameScreen';
 import { CreateRoomScreen, HomeScreen, JoinScreen, LocalSetupScreen, type RoomPlace } from './src/screens/MenuScreens';
 import { InfoScreen } from './src/screens/InfoScreen';
 import { RoomScreen } from './src/screens/RoomScreen';
-import { colors, images, woodShade } from './src/theme';
+import { colors, backgroundGradient } from './src/theme';
 
 type Screen =
   | { name: 'home' }
@@ -34,13 +34,12 @@ type Screen =
   | { name: 'room'; session: Session };
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    Oswald_500Medium,
-    Oswald_700Bold,
-    PTSans_400Regular,
+  const preference = useMotionPreference();
+  const [fontsLoaded, fontError] = useFonts({
     PTSans_700Bold,
     PTMono_400Regular,
-    Caveat_700Bold,
+    RussoOne: require('./server/public/russoone.ttf'),
+    GolosText: require('./server/public/golostext.ttf'),
   });
   // Заставка с гермодверью — один раз за запуск приложения.
   const [intro, setIntro] = useState(true);
@@ -65,6 +64,7 @@ export default function App() {
       Alert.alert('Приглашение в комнату ' + invite.code, 'Сначала выйдите из текущей игры, затем откройте ссылку снова.');
       return;
     }
+    setIntro(false);
     setInviteServer(invite.server === DEFAULT_SERVER ? null : invite.server);
     setError(null);
     setScreen({ name: 'join', code: invite.code, invited: true });
@@ -143,13 +143,18 @@ export default function App() {
     });
   }
 
-  if (!fontsLoaded) return <View style={styles.root} />;
+  useEffect(() => {
+    if (preference === 'system' || preference === 'still' || screen.name !== 'home') setIntro(false);
+  }, [preference, screen.name]);
+
+  if ((!fontsLoaded && !fontError) || preference === 'loading') return <View style={styles.root} />;
 
   let content: React.ReactNode;
   switch (screen.name) {
     case 'home':
       content = (
         <HomeScreen
+          entrance={intro && preference === 'motion' && <DoorIntro onDone={() => setIntro(false)} />}
           name={name}
           onName={(v) => {
             setName(v);
@@ -241,12 +246,10 @@ export default function App() {
   return (
     <SafeAreaProvider style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      {/* Деревянный стол лежит под всеми экранами и не прокручивается вместе с ними. */}
-      <ImageBackground source={images.wood} resizeMode="cover" style={styles.root}>
-        <LinearGradient colors={woodShade} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <View style={styles.root}>
+        <LinearGradient colors={backgroundGradient} style={StyleSheet.absoluteFill} pointerEvents="none" />
         {content}
-      </ImageBackground>
-      {intro && <DoorIntro onDone={() => setIntro(false)} />}
+      </View>
     </SafeAreaProvider>
   );
 }
@@ -254,6 +257,10 @@ export default function App() {
 /** Одиночная партия: игрок и ведущий — это вы, остальные — боты. */
 function LocalGame({ initial, onExit, onAgain }: { initial: GameState; onExit: () => void; onAgain: () => void }) {
   const { state, send } = useLocalGame(initial);
+  const visible = React.useMemo(()=>viewFor(state,LOCAL_PLAYER),[state]);
+  const [seen,setSeen] = useState(0);
+  const events = visible.effects?.events ?? [];
+  const event = events[seen];
   // Часы для таймера: секунды обновляются каждую секунду, даже когда в партии ничего не меняется.
   const [now, setNow] = useState(Date.now());
   const timerOn = state.discussionEndsAt !== null || state.votingEndsAt !== null;
@@ -263,8 +270,8 @@ function LocalGame({ initial, onExit, onAgain }: { initial: GameState; onExit: (
     return () => clearInterval(id);
   }, [timerOn]);
   return (
-    <GameScreen
-      game={state}
+    <><GameScreen
+      game={visible}
       viewerId={LOCAL_PLAYER}
       send={send}
       secondsLeft={secondsLeft(state, Math.max(now, Date.now()))}
@@ -277,9 +284,11 @@ function LocalGame({ initial, onExit, onAgain }: { initial: GameState; onExit: (
         </>
       }
     />
+    {event && <Bulletin key={event.id} event={event} unread={events.length-seen} me={LOCAL_PLAYER}
+      ack={async()=>{setSeen(seen+1);return null;}}/>}</>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.wood },
+  root: { flex: 1, backgroundColor: colors.background },
 });

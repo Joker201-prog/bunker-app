@@ -4,3 +4,4 @@ app/
 *.apk
 server/dist/
 dist-pc/
+__pycache__/

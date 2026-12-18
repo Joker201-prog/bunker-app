@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DeskButton, Paper, Stamp, Tape } from '../components/Desk';
-import { DoorSketch } from '../components/DoorSketch';
+import { DeskButton, Panel, Counter } from '../components/Desk';
+import { Cover, Mark, Panorama, SymbolIcon, Wordmark } from '../components/SignalArt';
 import { MAX_PLAYERS, MIN_PLAYERS, seatsFor } from '../game/engine';
 import type { HostMode, RoomSettings } from '../game/room';
 import { colors, fonts, images, spacing } from '../theme';
-import { DropIn, StampHit } from '../ui/anim';
+import { Block, MotionSwitch, Pressable, Readout, TextInput } from '../ui/anim';
 
 function seatsWord(n: number): string {
   if (n % 10 === 1 && n % 100 !== 11) return 'место';
@@ -14,7 +15,7 @@ function seatsWord(n: number): string {
   return 'мест';
 }
 
-/** Общая раскладка экранов меню: прокрутка поверх стола и кнопка «Назад». */
+/** Общая раскладка экранов меню: прокрутка и кнопка «Назад». */
 function MenuLayout({ children, onBack }: { children: React.ReactNode; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   useEffect(() => {
@@ -32,7 +33,7 @@ function MenuLayout({ children, onBack }: { children: React.ReactNode; onBack?: 
     >
       {onBack && (
         <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" style={styles.back}>
-          <Text style={styles.backText}>← Назад</Text>
+          <Readout style={styles.backText} kind="page">← Назад</Readout>
         </Pressable>
       )}
       {children}
@@ -42,12 +43,13 @@ function MenuLayout({ children, onBack }: { children: React.ReactNode; onBack?: 
 
 function ErrorLine({ text }: { text: string | null }) {
   if (!text) return null;
-  return <Text style={styles.error}>{text}</Text>;
+  return <Readout kind="error" cue={text} style={styles.error}>{text}</Readout>;
 }
 
 /* ---------------- Главная ---------------- */
 
 export function HomeScreen({
+  entrance,
   name,
   onName,
   resumeCode,
@@ -57,6 +59,7 @@ export function HomeScreen({
   onLocal,
   onInfo,
 }: {
+  entrance?: React.ReactNode;
   name: string;
   onName: (v: string) => void;
   resumeCode: string | null;
@@ -67,128 +70,68 @@ export function HomeScreen({
   onInfo: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const sketchW = Math.min(width - 2 * 22 - 18 - 40, 300);
+  const { width, height } = useWindowDimensions();
+  const heroHeight = Math.max(305, Math.min(610, height * .555, width * 1.35));
   return (
-    <ScrollView
-      contentContainerStyle={[home.container, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 24 }]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={home.caseRow}>
-        <Text style={home.caseText}>ДЕЛО № 042</Text>
-        <Text style={home.caseText}>ДЛЯ СЛУЖЕБНОГО ПОЛЬЗОВАНИЯ</Text>
+    <ScrollView contentContainerStyle={[home.container, { paddingBottom: insets.bottom + 10 }]}
+      keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <View style={[home.art, { minHeight: heroHeight, paddingTop: insets.top + 5 }]}>
+        <Cover/>
+        <Block kind="fade" style={home.top}>
+          <View style={home.signal}><Mark/><Text style={home.sector}>СЕКТОР 7-Б</Text></View>
+          <MotionSwitch/>
+        </Block>
+        <View style={home.spacer}/>
+        <Block kind="snap">
+          <Wordmark width={Math.min(width - 46, 410)}/>
+        </Block>
+        <Readout kind="rise" index={2} style={home.lead}>Мест хватит лишь половине группы. Убедите остальных, что вы им нужны.</Readout>
+        {entrance}
       </View>
-
-      <DropIn rotate="-3deg" style={home.polaroidWrap}>
-        <View style={home.polaroid}>
-          <DoorSketch width={sketchW} />
-          <Text style={home.caption}>схема входа, лист 1</Text>
-        </View>
-        <Image source={images.tape} style={home.tape} resizeMode="stretch" />
-      </DropIn>
-
-      <Text style={home.title} accessibilityRole="header">
-        УБЕЖИЩЕ
-      </Text>
-      <Text style={home.lead}>Мест в бункере вдвое меньше, чем людей у двери. Докажите, что вы нужнее.</Text>
-
-      <DropIn index={1} rotate="-1deg" style={home.formWrap}>
-        <Paper padded={false}>
-          <View style={home.form}>
-            <View style={home.formHead}>
-              <StampHit label="Заявка на место" color={colors.stamp} size={15} rotate="-3deg" />
-              <Text style={home.formNo}>форма 7-Б</Text>
-            </View>
-            <Text style={home.label}>Фамилия, имя:</Text>
-            <TextInput
-              value={name}
-              onChangeText={onName}
-              placeholder="как вас называть"
-              placeholderTextColor={colors.paperLine}
-              style={home.nameInput}
-              maxLength={16}
-              accessibilityLabel="Фамилия, имя"
-            />
+      <View style={home.command}>
+        <Block kind="deal" index={1} style={home.form}>
+          <Image source={images.photos.f[0]} style={home.avatar} fadeDuration={0}/>
+          <View style={styles.flex}>
+            <Text style={home.label}>ВАШЕ ИМЯ</Text>
+            <TextInput value={name} onChangeText={onName} placeholder="Игрок" placeholderTextColor={colors.muted}
+              style={home.nameInput} maxLength={16} accessibilityLabel="Ваше имя"/>
           </View>
-        </Paper>
-      </DropIn>
-
-      <View style={home.spacer} />
-
-      {resumeCode && (
-        <DeskButton label={`Вернуться в комнату ${resumeCode}`} variant="secondary" onPress={onResume} style={home.resume} />
-      )}
-      <DeskButton label="Создать комнату" sub="Wi-Fi или интернет, вы — ведущий" arrow onPress={onCreate} />
-      <View style={home.twoCols}>
-        <DeskButton label="Войти по коду" variant="secondary" size={16} onPress={onJoin} style={home.col} />
-        <DeskButton label="Игра с ботами" variant="secondary" size={16} onPress={onLocal} style={home.col} />
+          <SymbolIcon name="edit" color={colors.muted} size={18}/>
+        </Block>
+        {resumeCode && <DeskButton label={`Вернуться в комнату ${resumeCode}`} variant="secondary" onPress={onResume}/>}
+        <DeskButton label="Создать комнату" arrow icon="plus" onPress={onCreate} index={2}/>
+        <View style={home.twoCols}>
+          <DeskButton label="Войти по коду" icon={width >= 345 ? "enter" : undefined} variant="secondary" size={15} onPress={onJoin} style={styles.flex} index={3}/>
+          <DeskButton label="С ботами" icon={width >= 345 ? "bot" : undefined} variant="secondary" size={15} onPress={onLocal} style={styles.flex} index={4}/>
+        </View>
+        <Block kind="fade" index={5}>
+          <Pressable onPress={onInfo} accessibilityRole="button" hitSlop={5} style={home.infoLink}>
+            <SymbolIcon name="archive" color={colors.soft} size={19}/>
+            <Text style={home.infoText}>Картотека событий и карт</Text>
+          </Pressable>
+        </Block>
       </View>
-      <Pressable onPress={onInfo} accessibilityRole="button" hitSlop={8} style={home.infoLink}>
-        <Text style={home.infoText}>Картотека: события и карты</Text>
-      </Pressable>
     </ScrollView>
   );
 }
 
 const home = StyleSheet.create({
-  container: { flexGrow: 1, paddingHorizontal: 22 },
-  caseRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  caseText: { fontFamily: fonts.type, fontSize: 11, letterSpacing: 1, color: colors.onWoodSoft },
-  polaroidWrap: { alignSelf: 'center', marginTop: 26 },
-  polaroid: {
-    backgroundColor: colors.paperWhite,
-    padding: 9,
-    paddingBottom: 6,
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.55,
-    shadowRadius: 11,
-    shadowOffset: { width: 0, height: 10 },
-  },
-  caption: { fontFamily: fonts.hand, fontSize: 19, color: '#3a4f7a', textAlign: 'right', marginTop: 4 },
-  tape: { position: 'absolute', top: -14, alignSelf: 'center', width: 120, height: 30, opacity: 0.92, transform: [{ rotate: '4deg' }] },
-  title: {
-    marginTop: 22,
-    fontFamily: fonts.display,
-    fontSize: 54,
-    lineHeight: 60,
-    letterSpacing: 4,
-    textAlign: 'center',
-    color: colors.onWoodBright,
-    textShadowColor: 'rgba(0,0,0,0.7)',
-    textShadowRadius: 8,
-    textShadowOffset: { width: 0, height: 3 },
-  },
-  lead: { marginTop: 10, marginHorizontal: 8, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, textAlign: 'center', color: colors.paper },
-  formWrap: { marginTop: 20 },
-  form: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
-  formHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  formNo: { fontFamily: fonts.type, fontSize: 12, color: colors.inkSoft },
-  label: { marginTop: 12, fontFamily: fonts.type, fontSize: 13, color: colors.inkSoft },
-  nameInput: {
-    marginTop: 2,
-    borderBottomWidth: 1.5,
-    borderBottomColor: colors.ink,
-    fontFamily: fonts.hand,
-    fontSize: 30,
-    lineHeight: 36,
-    color: colors.stampBlue,
-    paddingHorizontal: 2,
-    paddingVertical: 0,
-  },
-  spacer: { flexGrow: 1, minHeight: 24 },
-  resume: { marginBottom: 10 },
-  twoCols: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  col: { flex: 1 },
-  infoLink: { alignSelf: 'center', marginTop: 14, minHeight: 44, justifyContent: 'center' },
-  infoText: {
-    fontFamily: fonts.type,
-    fontSize: 14,
-    color: colors.onWood,
-    borderBottomWidth: 1,
-    borderStyle: 'dashed',
-    borderBottomColor: 'rgba(234, 220, 191, 0.6)',
-  },
+  container: { flexGrow: 1, alignItems: 'center', backgroundColor: colors.background },
+  art: { alignItems: 'center', width: '100%', maxWidth: 620, flexGrow: 1, paddingHorizontal: 19, overflow: 'hidden' },
+  top: { zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 },
+  signal: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  sector: { color: colors.text, fontFamily: fonts.display, fontSize: 12, letterSpacing: 1 },
+  spacer: { flexGrow: 1, minHeight: 120 },
+  lead: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, textAlign: 'center', color: colors.text, marginTop: 9, maxWidth: 358 },
+  command: { width: '100%', maxWidth: 540, paddingHorizontal: 19, gap: 12, marginTop: 18 },
+  form: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.panel, padding: 10, paddingRight: 16, gap: 12,
+    borderRadius: 13, borderColor: colors.edge, borderWidth: 1 },
+  avatar: { width: 44, height: 44, borderRadius: 10 },
+  label: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted, letterSpacing: 1.5 },
+  nameInput: { fontFamily: fonts.bold, fontSize: 19, color: colors.text, padding: 0, minHeight: 30, borderBottomWidth: 1, borderBottomColor: 'transparent' },
+  twoCols: { flexDirection: 'row', gap: 10 },
+  infoLink: { minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9 },
+  infoText: { fontFamily: fonts.bold, fontSize: 15, color: colors.soft },
 });
 
 /* ---------------- Игра с ботами ---------------- */
@@ -198,28 +141,36 @@ export function LocalSetupScreen({ onStart, onBack }: { onStart: (players: numbe
   const seats = seatsFor(count);
   return (
     <MenuLayout onBack={onBack}>
-      <Text style={styles.heading}>Игра с ботами</Text>
-      <Text style={styles.woodText}>Вы и боты. Вы же ведёте партию.</Text>
-      <View style={styles.counter}>
-        <RoundButton label="−" onPress={() => setCount((c) => Math.max(MIN_PLAYERS, c - 1))} a11y="Меньше игроков" />
-        <Tape label={`Участники: ${count}`} size={28} style={styles.tape} />
-        <RoundButton label="+" onPress={() => setCount((c) => Math.min(MAX_PLAYERS, c + 1))} a11y="Больше игроков" />
-      </View>
-      <Text style={[styles.woodText, styles.center]}>
-        В убежище {seats} {seatsWord(seats)}
-      </Text>
+      <Readout kind="page" style={styles.heading}>Игра с ботами</Readout>
+      <Readout kind="rise" index={1} style={styles.description}>Вы и боты. Вы же ведёте партию.</Readout>
+      <Block kind="deal" index={2} style={styles.counter}>
+        <RoundButton label="−" disabled={count <= MIN_PLAYERS} onPress={() => setCount((c) => Math.max(MIN_PLAYERS, c - 1))} a11y="Меньше игроков" />
+        <Counter label={`Участники: ${count}`} size={18} style={styles.countLabel} />
+        <RoundButton label="+" disabled={count >= MAX_PLAYERS} onPress={() => setCount((c) => Math.min(MAX_PLAYERS, c + 1))} a11y="Больше игроков" />
+      </Block>
+      <Block kind="focus" style={styles.capacity}>
+        <Panorama source={images.inside} />
+        <LinearGradient colors={['#0b14192b', '#0b1419f2']} style={StyleSheet.absoluteFill}/>
+        <Readout cue={seats} style={styles.seatCount}>В убежище {seats} {seatsWord(seats)}</Readout>
+        <View style={styles.seats}>
+          {Array.from({ length: seats }, (_, i) => (
+            <Block kind="snap" key={i} style={styles.seat}><SymbolIcon name="seat" size={18} color={colors.amber}/></Block>
+          ))}
+        </View>
+      </Block>
       <DeskButton label="Открыть дверь" onPress={() => onStart(count)} style={styles.btnBig} />
     </MenuLayout>
   );
 }
 
-function RoundButton({ label, onPress, a11y }: { label: string; onPress: () => void; a11y: string }) {
+function RoundButton({ label, disabled, onPress, a11y }: { label: string; disabled: boolean; onPress: () => void; a11y: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.step, pressed && styles.stepPressed]}
+      style={({ pressed }) => [styles.step, disabled && { opacity: .45 }, pressed && styles.stepPressed]}
     >
       <Text style={styles.stepText}>{label}</Text>
     </Pressable>
@@ -254,9 +205,9 @@ export function CreateRoomScreen({
   const [voteSeconds, setVoteSeconds] = useState(30);
   return (
     <MenuLayout onBack={onBack}>
-      <Text style={styles.heading}>Новая комната</Text>
+      <Readout kind="page" style={styles.heading}>Новая комната</Readout>
 
-      <Paper rotate="0.6deg" style={styles.form}>
+      <Panel style={styles.form}>
         <Text style={styles.label}>Где играем:</Text>
         <Choice
           title="В этой Wi-Fi сети"
@@ -270,9 +221,9 @@ export function CreateRoomScreen({
           selected={place === 'online'}
           onPress={() => setPlace('online')}
         />
-      </Paper>
+      </Panel>
 
-      <Paper rotate="-0.6deg" style={styles.form}>
+      <Panel style={styles.form} index={3}>
         <Text style={styles.label}>Кто ведущий:</Text>
         {HOST_MODES.map((m) => (
           <Choice
@@ -303,7 +254,7 @@ export function CreateRoomScreen({
               accessibilityState={{ selected: seconds === s }}
               style={[styles.pill, seconds === s && styles.pillOn]}
             >
-              <Text style={[styles.pillText, seconds === s && styles.pillTextOn]}>{s} с</Text>
+              <Readout active={seconds === s} style={[styles.pillText, seconds === s && styles.pillTextOn]}>{s} с</Readout>
             </Pressable>
           ))}
         </View>
@@ -318,12 +269,12 @@ export function CreateRoomScreen({
               accessibilityState={{ selected: voteSeconds === v }}
               style={[styles.pill, voteSeconds === v && styles.pillOn]}
             >
-              <Text style={[styles.pillText, voteSeconds === v && styles.pillTextOn]}>{v} с</Text>
+              <Readout active={voteSeconds === v} style={[styles.pillText, voteSeconds === v && styles.pillTextOn]}>{v} с</Readout>
             </Pressable>
           ))}
         </View>
         <Text style={styles.hint}>Таймеры запускает и продлевает ведущий.</Text>
-      </Paper>
+      </Panel>
 
       <ErrorLine text={error} />
       <DeskButton
@@ -344,7 +295,7 @@ function Choice({ title, text, selected, onPress }: { title: string; text: strin
       accessibilityState={{ checked: selected }}
       style={styles.choice}
     >
-      <Text style={[styles.box, selected && styles.boxOn]}>{selected ? '✗' : ' '}</Text>
+      <Readout active={selected} style={[styles.box, selected && styles.boxOn]}>{selected ? '✓' : ' '}</Readout>
       <View style={styles.flex}>
         <Text style={styles.choiceTitle}>{title}</Text>
         <Text style={styles.choiceText}>{text}</Text>
@@ -384,8 +335,8 @@ export function JoinScreen({
   const online = code.length === 4;
   return (
     <MenuLayout onBack={onBack}>
-      <Text style={styles.heading}>Вход в комнату</Text>
-      <Paper rotate="0.8deg" style={styles.form}>
+      <Readout kind="page" style={styles.heading}>Вход в комнату</Readout>
+      <Panel style={styles.form}>
         {invited && (
           <>
             <Text style={styles.label}>Фамилия, имя:</Text>
@@ -393,7 +344,7 @@ export function JoinScreen({
               value={name}
               onChangeText={onName}
               placeholder="как вас называть"
-              placeholderTextColor={colors.inkSoft}
+              placeholderTextColor={colors.muted}
               style={[styles.input, styles.gapBottom]}
               maxLength={16}
             />
@@ -404,13 +355,14 @@ export function JoinScreen({
           value={code}
           onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 5))}
           placeholder="00000"
-          placeholderTextColor={colors.paperLine}
+          placeholderTextColor={colors.muted}
           keyboardType="number-pad"
           maxLength={5}
-          style={styles.codeInput}
+          accessibilityLabel="Код комнаты"
+          style={[styles.codeInput, (lan || online) && styles.valid]}
           autoFocus={!initialCode}
         />
-        <Text style={styles.hint}>
+        <Readout kind="rise" cue={online ? 4 : lan ? 5 : 0} style={styles.hint}>
           {invited && online && code === initialCode
             ? 'Вас пригласили в эту комнату. Впишите имя и нажмите «Войти».'
             : lan
@@ -418,8 +370,8 @@ export function JoinScreen({
             : online
               ? 'Четыре цифры — комната через интернет.'
               : 'Код показывает создатель комнаты: пять цифр — игра в Wi-Fi сети, четыре — через интернет.'}
-        </Text>
-      </Paper>
+        </Readout>
+      </Panel>
       <ErrorLine text={error} />
       <DeskButton
         label={busy ? (lan ? 'Ищем комнату…' : 'Входим…') : 'Войти'}
@@ -427,7 +379,7 @@ export function JoinScreen({
         onPress={() => onJoin(code)}
         style={styles.btnBig}
       />
-      {busy && progress && <Text style={styles.wake}>{progress}</Text>}
+      {busy && progress && <Readout kind="fade" style={styles.wake}>{progress}</Readout>}
     </MenuLayout>
   );
 }
@@ -436,117 +388,97 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingHorizontal: spacing.xl },
   back: { alignSelf: 'flex-start', marginBottom: spacing.lg },
-  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.onWoodMuted },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 54,
-    lineHeight: 66,
-    letterSpacing: 3,
-    color: colors.onWood,
-    textAlign: 'center',
-    textTransform: 'uppercase',
-    marginTop: spacing.md,
-    textShadowColor: 'rgba(0,0,0,0.7)',
-    textShadowRadius: 6,
-    textShadowOffset: { width: 0, height: 3 },
-  },
+  backText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   heading: {
     fontFamily: fonts.display,
-    fontSize: 32,
-    lineHeight: 40,
-    letterSpacing: 2,
-    color: colors.onWood,
+    fontSize: 27,
+    lineHeight: 34,
+    letterSpacing: .7,
+    color: colors.text,
     textTransform: 'uppercase',
     marginBottom: spacing.lg,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 4,
     textShadowOffset: { width: 0, height: 2 },
   },
-  lead: {
-    fontFamily: fonts.type,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.onWood,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.xl,
-  },
-  woodText: { fontFamily: fonts.type, fontSize: 15, lineHeight: 22, color: colors.onWood, marginBottom: spacing.lg },
-  center: { textAlign: 'center', marginTop: spacing.md },
+  description: { fontFamily: fonts.type, fontSize: 15, lineHeight: 22, color: colors.text, marginBottom: spacing.lg },
   form: { marginBottom: spacing.lg },
   gapTop: { marginTop: spacing.lg },
   gapBottom: { marginBottom: spacing.lg },
-  label: { fontFamily: fonts.type, fontSize: 14, color: colors.inkSoft, marginBottom: 2 },
-  hint: { fontFamily: fonts.type, fontSize: 12, lineHeight: 17, color: colors.inkSoft, marginTop: spacing.sm },
+  label: { fontFamily: fonts.type, fontSize: 14, color: colors.muted, marginBottom: 2 },
+  hint: { fontFamily: fonts.type, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: spacing.sm },
   input: {
     fontFamily: fonts.type,
     fontSize: 18,
-    color: colors.ink,
+    color: colors.text,
     borderBottomWidth: 1,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.text,
     paddingVertical: 6,
     paddingHorizontal: 0,
   },
+  valid: { color: colors.good, borderBottomColor: colors.good },
   codeInput: {
     fontFamily: fonts.display,
     fontSize: 48,
     letterSpacing: 10,
-    color: colors.ink,
+    color: colors.text,
     borderBottomWidth: 2,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.text,
     textAlign: 'center',
     paddingVertical: 4,
   },
-  btn: { marginTop: spacing.md },
   btnBig: { marginTop: spacing.xl },
   error: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: '#fff',
-    backgroundColor: colors.stamp,
+    color: colors.onAccent,
+    backgroundColor: colors.bad,
     padding: spacing.md,
-    borderRadius: 3,
+    borderRadius: 10,
     marginTop: spacing.sm,
   },
-  wake: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.onWoodMuted, textAlign: 'center', marginTop: spacing.md },
-  serverToggle: { marginTop: spacing.xl, alignSelf: 'center' },
-  serverToggleText: { fontFamily: fonts.type, fontSize: 13, color: colors.onWoodMuted, textDecorationLine: 'underline', textAlign: 'center' },
-  serverBox: { marginTop: spacing.md },
+  wake: { fontFamily: fonts.type, fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', marginTop: spacing.md },
 
+  capacity: { marginTop: spacing.lg, minHeight: 148, overflow: 'hidden', borderRadius: 14, padding: 16,
+    borderColor: colors.line, borderWidth: 1, justifyContent: 'flex-end', gap: 9 },
+  seatCount: { fontFamily: fonts.display, fontSize: 18, color: colors.text },
+  seats: { flexDirection: 'row', gap: 5 },
+  seat: { alignItems: 'center', justifyContent: 'center', height: 32, flex: 1, maxWidth: 34,
+    borderColor: '#8c6931', borderWidth: 1, backgroundColor: '#2b281f', borderRadius: 7 },
   counter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  tape: { flex: 1, minWidth: 0 },
+  countLabel: { flex: 1, minWidth: 0 },
   step: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 12,
     borderWidth: 2,
-    borderColor: colors.onWood,
+    borderColor: colors.edge, backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepPressed: { backgroundColor: 'rgba(234, 220, 191, 0.15)' },
-  stepText: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: colors.onWood },
+  stepText: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: colors.text },
 
   choice: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, alignItems: 'flex-start' },
   box: {
     width: 24,
-    height: 24,
+    height: 24, borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.ink,
+    borderColor: colors.edge,
     textAlign: 'center',
     fontFamily: fonts.bold,
     fontSize: 16,
     lineHeight: 20,
-    color: colors.stamp,
+    color: colors.bad,
     marginTop: 2,
   },
-  boxOn: { borderColor: colors.stamp },
-  choiceTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
-  choiceText: { fontFamily: fonts.type, fontSize: 13, lineHeight: 18, color: colors.inkSoft },
+  boxOn: { borderColor: colors.amber, color: colors.amber },
+  choiceTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
+  choiceText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  pill: { borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 3 },
-  pillOn: { borderColor: colors.stamp, backgroundColor: 'rgba(168, 40, 31, 0.08)' },
-  pillText: { fontFamily: fonts.type, fontSize: 15, color: colors.ink },
-  pillTextOn: { color: colors.stamp, fontFamily: fonts.bold },
+  pill: { borderWidth: 2, borderColor: colors.edge, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
+  pillOn: { borderColor: colors.amber, backgroundColor: '#312a1d' },
+  pillText: { fontFamily: fonts.type, fontSize: 15, color: colors.text },
+  pillTextOn: { color: colors.amber, fontFamily: fonts.bold },
 });

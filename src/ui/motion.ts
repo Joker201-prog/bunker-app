@@ -1,97 +1,80 @@
-/**
- * Движение «как вещи на столе»: бумага падает и ложится, печать бьёт, лампа мигает.
- * Здесь общие длительности, три кривые, вибрация и флаг «Убрать анимацию».
- */
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Easing } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import { HATCH_MS } from './hatch';
 
+// «Сигнал 7-Б». Значения в мс соответствуют макету и server/public/motion.css.
 export const DUR = {
-  press: 120,
-  pressUp: 180,
-  stamp: 280,
-  stage: 300,
-  sheet: 350,
-  sheetGap: 60,
-  card: 500,
-  door: 1200,
-  vote: 300,
-  letter: 40,
-  letterMax: 1200,
+  press: 75,
+  pressUp: 175,
+  stamp: 240,
+  stage: 210,
+  focus: 240,
+  sheet: 260,
+  dismiss: 145,
+  sheetGap: 27,
+  card: 320,
+  door: HATCH_MS,
+  vote: 350,
 };
-
-/** «Бумага ложится». */
-export const EASE_PAPER = Easing.bezier(0.2, 0.8, 0.2, 1);
-/** «Удар» — с перелётом. */
-export const EASE_HIT = Easing.bezier(0.34, 1.56, 0.64, 1);
-/** «Лампа» — рывками. */
-export const EASE_LAMP = Easing.step0;
+export const EASE_OUT = Easing.bezier(0.22, 0.8, 0.25, 1);
+export const EASE_HIT = Easing.bezier(0.22, 0.9, 0.32, 1.12);
 
 export type HapticKind = 'light' | 'medium' | 'heavy' | 'double';
 
-/** Вибрация. Ошибки (нет моторчика, веб) молча пропускаются. */
 export function haptic(kind: HapticKind) {
   try {
-    if (kind === 'double') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-      setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}), 140);
-      return;
-    }
-    const style =
-      kind === 'light'
-        ? Haptics.ImpactFeedbackStyle.Light
-        : kind === 'medium'
-          ? Haptics.ImpactFeedbackStyle.Medium
-          : Haptics.ImpactFeedbackStyle.Heavy;
+    const style = kind === 'light' ? Haptics.ImpactFeedbackStyle.Light
+      : kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy;
     Haptics.impactAsync(style).catch(() => {});
-  } catch {
-    // вибрация недоступна
-  }
+    if (kind === 'double') setTimeout(() => Haptics.impactAsync(style).catch(() => {}), 140);
+  } catch { /* На этом устройстве нет тактильного отклика. */ }
 }
 
-let reduceMotion = false;
-const listeners = new Set<(v: boolean) => void>();
-
-AccessibilityInfo.isReduceMotionEnabled?.()
-  .then((v: boolean) => {
-    reduceMotion = !!v;
-    listeners.forEach((l) => l(reduceMotion));
-  })
-  .catch(() => {});
-try {
-  AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => {
-    reduceMotion = !!v;
-    listeners.forEach((l) => l(reduceMotion));
-  });
-} catch {
-  // старые версии без события
+const KEY = '@ubezhishe/reduceMotion';
+type Preference = 'loading' | 'system' | 'still' | 'motion';
+const listeners = new Set<() => void>();
+let system: boolean | undefined;
+let manual: boolean | undefined;
+function preference(): Preference {
+  if (system === undefined || manual === undefined) return 'loading';
+  return system ? 'system' : manual ? 'still' : 'motion';
+}
+function changed() {
+  listeners.forEach(listener => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 }
 
-/** Включено ли в телефоне «Убрать анимацию». */
-export function isReduceMotion(): boolean {
-  return reduceMotion;
+// Событие изменения настройки могло прийти до ответа на первоначальный запрос.
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', value => {
+  system = value;
+  changed();
+});
+async function loadPreference() {
+  const [pref, saved] = await Promise.all([
+    AccessibilityInfo.isReduceMotionEnabled?.().catch(() => false),
+    AsyncStorage.getItem(KEY).catch(() => null),
+  ]);
+  system ??= !!pref;
+  manual ??= saved === '1';
+  changed();
+}
+void loadPreference();
+
+export function setReduceMotion(value: boolean) {
+  manual = value;
+  changed();
+  AsyncStorage.setItem(KEY, value ? '1' : '0').catch(() => {});
 }
 
-export function useReduceMotion(): boolean {
-  const [v, setV] = useState(reduceMotion);
-  useEffect(() => {
-    listeners.add(setV);
-    setV(reduceMotion);
-    return () => {
-      listeners.delete(setV);
-    };
-  }, []);
-  return v;
+export function useMotionPreference() {
+  return useSyncExternalStore(subscribe, preference, preference);
 }
 
-/**
- * Одновременно — одна крупная анимация (дверь, подсчёт голосов, сводка катастрофы).
- * Возвращает false, если сейчас уже идёт другая: тогда показываем сразу итог.
- */
-let bigBusyUntil = 0;
-export function claimBig(ms: number): boolean {
-  const now = Date.now();
-  if (now < bigBusyUntil) return false;
-  bigBusyUntil = now + ms;
-  return true;
+export function useReduceMotion() {
+  return useMotionPreference() !== 'motion';
 }

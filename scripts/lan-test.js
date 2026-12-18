@@ -62,7 +62,7 @@ async function main() {
     const v0 = await state(host);
     check(v0.members.some((m) => m.name === 'Мария') && v0.members[0].name === 'Павел Ёлкин', 'кириллица в именах');
 
-    const clients = [host];
+    const clients = [host,JSON.parse(sliced.split('\r\n\r\n')[1])];
     for (const name of ['Коля', 'Даша']) clients.push(await post(`/api/rooms/${host.code}/join`, { name }));
 
     // Долгий запрос просыпается при изменении
@@ -87,6 +87,19 @@ async function main() {
     for (let guard = 0; guard < 200; guard++) {
       v = await state(host);
       const g = v.game;
+      if (v.notice) {
+        check((await act(host,{type:'readNotice',id:v.notice.id})).ok,'подтверждение сводки по TCP');
+        continue;
+      }
+      if (g.question) {
+        for (const c of clients) {
+          const q=(await state(c)).game.question;
+          if (!q?.choices.length) continue;
+          check((await act(c,{type:'answerSpecial', id:q.id,choice:q.choices[0].value})).ok,'выбор по TCP');
+          break;
+        }
+        continue;
+      }
       if (g.stage === 'final') break;
       if (g.stage === 'table') {
         // Раскрытие по очереди: в свой ход раскрывает человек, за ботов ходит сервер

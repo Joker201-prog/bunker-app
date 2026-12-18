@@ -3,6 +3,8 @@ const path = require('path');
 const out = path.join(__dirname, '..', '.build');
 const E = require(out + '/game/engine');
 const R = require(out + '/game/rng');
+const A = require(out + '/game/actions');
+const { candidate } = require(out + '/game/special/model');
 
 const problems = [];
 const fail = (msg) => problems.push(msg);
@@ -28,6 +30,13 @@ for (let seed = 1; seed <= 3000; seed++) {
     }
 
     for (let guard = 0; guard < 200 && s.stage !== 'final'; guard++) {
+      const q = s.secrets?.tasks[0];
+      if (q) {
+        const answer = A.applyAction(s, q.owner ?? s.hostId, {type:'answerSpecial',id:q.id,choice:q.choices[0].value});
+        if (!answer.ok) throw Error(answer.error);
+        s = answer.state;
+        continue;
+      }
       if (s.stage === 'table') {
         // Боты раскрывают по очереди, пока не дойдёт ход до человека
         let now = Date.now() + 1e9 + guard * 1e6;
@@ -50,7 +59,7 @@ for (let seed = 1; seed <= 3000; seed++) {
         const order = s.turnOrder.slice();
         s = E.startDiscussion(s);
         // Журнал: каждый живой игрок раскрыл ровно одну карту, в порядке очереди
-        const log = s.revealLog.filter((r) => r.round === round).map((r) => r.playerId);
+        const log = s.revealLog.filter((r) => r.round === round && !r.condition).map((r) => r.playerId);
         if (log.join() !== order.join()) fail(`seed ${seed}: порядок раскрытия ${log} ≠ очередь ${order}`);
         if (new Set(log).size !== log.length) fail(`seed ${seed}: кто-то раскрыл две карты за раунд`);
         if (round > 1 && order.length > 1) {
@@ -75,17 +84,23 @@ for (let seed = 1; seed <= 3000; seed++) {
       } else if (s.stage === 'voting') {
         const human = s.players.find((p) => p.isHuman);
         if (human.alive) {
-          const t = E.alivePlayers(s).find((p) => p.id !== 'human');
-          s = E.castVote(s, 'human', t.id);
+          const t = E.alivePlayers(s).find(p => candidate(s,'human',p.id));
+          if (t) s = E.castVote(s,'human',t.id);
         }
+        const protectedId = s.effects?.protected;
+        const borrowed = s.effects?.deferred;
         s = E.resolveRound(s);
+        if (s.stage === 'voting') {
+          if (!s.effects?.repeat || Object.keys(s.votes).length) fail('Некорректный второй тур');
+          continue;
+        }
         // Жребий заявлен только при настоящем равенстве на границе вылета
         const r = s.results[s.results.length - 1];
-        if (r.eliminated.length > 0 && r.shieldBlocked.length === 0) {
+        if (r.eliminated.length > 0 && r.shieldBlocked.length === 0 && !borrowed) {
           const lastOut = Math.min(...r.eliminated.map((id) => r.tally[id]));
           const expected =
             lastOut > 0 &&
-            Object.entries(r.tally).some(([id, v]) => !r.eliminated.includes(id) && v === lastOut);
+            Object.entries(r.tally).some(([id, v]) => id !== protectedId && !r.eliminated.includes(id) && v === lastOut);
           if (r.tieBroken !== expected) fail(`seed ${seed}: tieBroken=${r.tieBroken}, ожидалось ${expected}`);
         }
       } else if (s.stage === 'result') {
@@ -94,7 +109,7 @@ for (let seed = 1; seed <= 3000; seed++) {
     }
     if (s.stage !== 'final') fail(`seed ${seed}: не дошла до финала`);
     const alive = E.alivePlayers(s).length;
-    if (alive !== s.seats) fail(`seed ${seed}: живых ${alive} != мест ${s.seats} (n=${count})`);
+    if (alive > s.seats || (alive !== s.seats && !s.effects.events.some(e=>[54,97].includes(e.card)))) fail(`seed ${seed}: живых ${alive} != мест ${s.seats} (n=${count})`);
     if (!s.final) fail(`seed ${seed}: нет финала`);
     else stats[s.final.verdict]++;
   } catch (e) {
