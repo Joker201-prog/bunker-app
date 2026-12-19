@@ -36,7 +36,7 @@ jobs:
 
       - name: Install native modules and fonts
         working-directory: app
-        run: npx expo install expo-font expo-splash-screen expo-build-properties react-native-safe-area-context @react-native-async-storage/async-storage expo-network expo-keep-awake react-native-tcp-socket buffer @expo-google-fonts/oswald @expo-google-fonts/pt-sans @expo-google-fonts/pt-mono @expo-google-fonts/caveat react-native-svg expo-haptics expo-linear-gradient
+        run: npx expo install react-native-webview expo-font expo-splash-screen expo-build-properties react-native-safe-area-context @react-native-async-storage/async-storage expo-network expo-keep-awake react-native-tcp-socket buffer @expo-google-fonts/oswald @expo-google-fonts/pt-sans @expo-google-fonts/pt-mono @expo-google-fonts/caveat react-native-svg expo-haptics expo-linear-gradient
 
       - name: Configure app.json
         working-directory: app
@@ -59,6 +59,13 @@ jobs:
       - name: Prebuild Android project
         working-directory: app
         run: npx expo prebuild --platform android --no-install
+
+      - name: Bundle offline shelter game
+        run: |
+          mkdir -p app/android/app/src/main/assets
+          npm ci --prefix server/web --include=dev
+          PATH="$PWD/server/web/node_modules/.bin:$PATH" python3 minecraft/pack.py
+          cp minecraft/MC-009.html app/android/app/src/main/assets/minecraft.html
 
       - name: Build release APK
         working-directory: app/android

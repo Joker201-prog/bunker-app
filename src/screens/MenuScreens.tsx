@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { WebView } from "react-native-webview";
+import { Alert, Modal, BackHandler, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeskButton, Panel, Counter } from '../components/Desk';
@@ -71,6 +72,11 @@ export function HomeScreen({
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const [expedition, setExpedition] = useState(false);
+  const leaveExpedition = () => Alert.alert('Выйти в меню?', 'Текущая партия завершится.', [
+    { text: 'Остаться', style: 'cancel' },
+    { text: 'Выйти', onPress: () => setExpedition(false) },
+  ]);
   const heroHeight = Math.max(305, Math.min(610, height * .555, width * 1.35));
   return (
     <ScrollView contentContainerStyle={[home.container, { paddingBottom: insets.bottom + 10 }]}
@@ -104,6 +110,16 @@ export function HomeScreen({
           <DeskButton label="Войти по коду" icon={width >= 345 ? "enter" : undefined} variant="secondary" size={15} onPress={onJoin} style={styles.flex} index={3}/>
           <DeskButton label="С ботами" icon={width >= 345 ? "bot" : undefined} variant="secondary" size={15} onPress={onLocal} style={styles.flex} index={4}/>
         </View>
+        <DeskButton label="Minecraft · с ботами" variant="secondary" onPress={() => setExpedition(true)} index={5}/>
+        {expedition && <Modal visible onRequestClose={leaveExpedition}>
+          <View style={{ flex: 1, backgroundColor: '#0b1419', paddingTop: insets.top, paddingBottom: insets.bottom }}>
+            <WebView source={{ uri: 'file:///android_asset/minecraft.html' }}
+              style={{ backgroundColor: '#0b1419' }}
+              originWhitelist={['file://*']}
+              onShouldStartLoadWithRequest={({ url }) => url === 'file:///android_asset/minecraft.html'}
+              onMessage={({ nativeEvent }) => { if (nativeEvent.data === 'home') setExpedition(false); }}/>
+          </View>
+        </Modal>}
         <Block kind="fade" index={5}>
           <Pressable onPress={onInfo} accessibilityRole="button" hitSlop={5} style={home.infoLink}>
             <SymbolIcon name="archive" color={colors.soft} size={19}/>

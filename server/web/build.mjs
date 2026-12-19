@@ -12,7 +12,7 @@ await build({
 
 // В кэш попадают только общие файлы игры. Снимки комнат и приглашения туда не входят.
 const paths = (await readdir('../public')).filter(name =>
-  /^(?:play\.css|motion\.(?:css|js)|game\.webmanifest|[\w-]+\.(?:svg|png|webp|ttf))$/.test(name)
+  /^(?:minecraft\.html|play\.css|motion\.(?:css|js)|game\.webmanifest|[\w-]+\.(?:svg|png|webp|ttf))$/.test(name)
 ).sort();
 const worker = await readFile('worker.js', 'utf8');
 const hash = createHash('sha256').update(worker);

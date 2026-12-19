@@ -126,6 +126,9 @@ function Home({ client, ready }: { client: Client; ready: boolean }) {
           <button disabled={client.busy} onClick={() => setScreen('join')}><Icon name="enter"/>Войти по коду</button>
           <button disabled={client.busy} onClick={() => setScreen('solo')}><Icon name="bot"/>С ботами</button>
         </div>
+        <button disabled={client.busy} onClick={() => location.assign('/minecraft.html')}>
+          <Icon name="map"/>Minecraft · с ботами<Icon name="right"/>
+        </button>
         <div class="buttons moreLinks">
           <button class="text" onClick={() => setScreen('library')}><Icon name="archive" size={18}/>Картотека</button>
           <button class="text" onClick={() => setScreen('help')}><Icon name="book" size={18}/>Как играть</button>
